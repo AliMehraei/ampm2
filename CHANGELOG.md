@@ -5,6 +5,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-03
+
+### Added
+- **Categories in the Saved list**, in both apps. Put saved apps under headings such as Backend or Tools: right-click ▸ **Category**, or the **Category** button (Windows) or box (macOS) in the details pane; on Windows, **Category…** in the selection bar sets it for several apps at once. Each category is a collapsible group (A–Z, *No category* last) with a count; ampm2 remembers which groups are collapsed. Right-click a heading to rename (or merge) or remove a category. Each category gets its own colour (a square on its heading and a thin bar beside its apps), and a heading shows how many of its apps are running. Search also matches the category. Categories are kept in `categories.json` next to the Saved list, so exports stay plain ecosystem files.
+- **Clear logs** in the Logs tab, in both apps. The trash button offers **Clear view** (the screen only) and **Clear log files…** (pm2 flush for that process, after a confirmation).
+- **macOS: your processes in the menu bar menu**, with their status, running ones first. Each one has Restart, Stop or Start, and Logs.
+- **macOS: Open ampm2 at login** in Settings. ampm2 then starts in the menu bar when you log in, without opening its window.
+- **macOS: one-command install and update.** In Terminal: `curl -fsSL https://raw.githubusercontent.com/AliMehraei/ampm2/main/install-mac.sh | bash`. It picks the Apple Silicon or Intel build, verifies it against `SHA256SUMS.txt`, installs it into Applications and opens it, with no zip, no dragging and no "Apple could not verify…" prompt. `--uninstall` removes it.
+
 ## [1.8.1] - 2026-10-08
 
 ### Added

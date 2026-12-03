@@ -62,6 +62,17 @@ public sealed class SavedApp : ObservableObject
     public string LastRunText => RunHistory.Describe(_lastRun, _pm2State == "online");
     public void RaiseLastRunText() => Raise(nameof(LastRunText));
 
+    /// <summary>The app's category in the Saved list ("" = none; see <see cref="SavedCategories"/>).</summary>
+    private string _category = "";
+    public string Category
+    {
+        get => _category;
+        set { if (Set(ref _category, value ?? "")) { Raise(nameof(GroupName)); Raise(nameof(HasCategory)); } }
+    }
+    public bool HasCategory => _category.Length > 0;
+    /// <summary>The group heading the list shows this app under.</summary>
+    public string GroupName => _category.Length > 0 ? _category : SavedCategories.NoCategory;
+
     private bool _isSelected;
     public bool IsSelected { get => _isSelected; set => Set(ref _isSelected, value); }
 }

@@ -1,6 +1,7 @@
 <Application x:Class="Ampm2.App"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:Ampm2.Ui"
              ShutdownMode="OnExplicitShutdown">
     <Application.Resources>
         <ResourceDictionary>
@@ -9,6 +10,8 @@
                 <ResourceDictionary Source="Themes/Controls.xaml"/>
             </ResourceDictionary.MergedDictionaries>
             <BooleanToVisibilityConverter x:Key="BoolVis"/>
+            <ui:CategoryBrushConverter x:Key="CategoryBrush"/>
+            <ui:GroupRunningConverter x:Key="GroupRunning"/>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

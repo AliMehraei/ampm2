@@ -27,6 +27,9 @@ public sealed class DialogModel
     public string CancelText { get; init; } = "Cancel";
     public bool Danger { get; init; }
     public bool ShowCancel { get; init; } = true;
+    /// <summary>A text field under the message (PromptAsync); its text is in <see cref="InputText"/>.</summary>
+    public bool HasInput { get; init; }
+    public string InputText { get; set; } = "";
     public TaskCompletionSource<bool> Result { get; } = new();
 }
 
@@ -837,6 +840,17 @@ public sealed partial class MainViewModel : ObservableObject
         Dialog = d;
         App.EnsureMainWindowVisible();   // never steals focus from another app when already open
         try { return await d.Result.Task; }
+        finally { if (Dialog == d) Dialog = null; }
+    }
+
+    /// <summary>Asks for a line of text; null when cancelled.</summary>
+    public async Task<string?> PromptAsync(string title, string message, string initial, string ok)
+    {
+        Dialog?.Result.TrySetResult(false);
+        var d = new DialogModel { Title = title, Message = message, OkText = ok, HasInput = true, InputText = initial };
+        Dialog = d;
+        App.EnsureMainWindowVisible();
+        try { return await d.Result.Task ? d.InputText : null; }
         finally { if (Dialog == d) Dialog = null; }
     }
 

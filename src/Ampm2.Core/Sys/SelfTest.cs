@@ -150,6 +150,61 @@ public static class SelfTest
             Check("run history wording", ok);
         }
 
+        // Saved list categories: stored apart from the list, merged case-insensitively, follow renames, survive a reload
+        {
+            var file = Path.Combine(Path.GetTempPath(), $"ampm2-categories-{Environment.ProcessId}.json");
+            try
+            {
+                var c = SavedCategories.Load(file);
+                c.Set(new[] { "api", "web" }, "  Backend  services ");
+                c.Set(new[] { "worker" }, "backend SERVICES");          // joins the existing spelling
+                c.Set(new[] { "docs" }, "No category");                  // the reserved heading means none
+                c.Rename("web", "web2");
+                c.SetCollapsed("Backend services", true);
+                var r = SavedCategories.Load(file);
+                bool ok = r.Get("api") == "Backend services" && r.Get("worker") == "Backend services" && r.Get("web2") == "Backend services"
+                          && r.Get("web") == "" && r.Get("docs") == "" && r.All.Count == 1 && r.IsCollapsed("backend services");
+                r.RenameCategory("Backend services", "Servers");
+                r.Forget(new[] { "worker" });
+                var r2 = SavedCategories.Load(file);
+                ok &= r2.Get("api") == "Servers" && r2.Get("worker") == "" && r2.IsCollapsed("Servers") && !r2.IsCollapsed("Backend services")
+                      && SavedCategories.CompareGroups("", "Zeta") > 0 && SavedCategories.CompareGroups("alpha", "Beta") < 0;
+                // colours: every category its own while the palette has free ones, kept on reload and on rename
+                var names = SavedCategories.Palette.Skip(1).Select((_, i) => $"Cat {i}").ToList();   // + Servers = the whole palette
+                for (int i = 0; i < names.Count; i++) r2.Set(new[] { $"app{i}" }, names[i]);
+                var colors = names.Append("Servers").Select(n => r2.ColorOf(n)).ToList();
+                var r3 = SavedCategories.Load(file);
+                var servers = r3.ColorOf("Servers");
+                r3.RenameCategory("Servers", "Hosts");
+                ok &= colors.Distinct().Count() == SavedCategories.Palette.Length
+                      && names.All(n => r3.ColorOf(n) == r2.ColorOf(n)) && r3.ColorOf("Hosts") == servers
+                      && r3.ColorOf("") == null;
+                r3.Set(names.Select((_, i) => $"app{i}").Append("api").Append("web2"), "");
+                ok &= !SavedCategories.Load(file).Any && !File.ReadAllText(file).Contains("#");
+                Check("saved list categories", ok, File.Exists(file) ? File.ReadAllText(file) : "no file");
+            }
+            finally { try { File.Delete(file); } catch { } }
+        }
+
+        // macOS login item: the LaunchAgent text, the bundle path and the "points at this app" check (pure, any platform)
+        {
+            const string app = "/Applications/R&D tools/ampm2.app";
+            var plist = MacLoginItem.BuildPlist(MacLoginItem.LabelFor(null), app, null);
+            var test = MacLoginItem.BuildPlist(MacLoginItem.LabelFor("te st"), app, "te st");
+            bool ok = plist.Contains("<key>Label</key><string>com.alimehraei.ampm2</string>")
+                      && plist.Contains("<string>/usr/bin/open</string>") && plist.Contains("<string>-a</string>")
+                      && plist.Contains("<string>/Applications/R&amp;D tools/ampm2.app</string>")
+                      && plist.Contains("<string>--args</string>") && plist.Contains("<string>--autostart</string>")
+                      && plist.Contains("<key>RunAtLoad</key><true/>") && !plist.Contains("--env")
+                      && System.Xml.Linq.XDocument.Parse(plist).Root?.Name == "plist"
+                      && test.Contains("<string>com.alimehraei.ampm2.te-st</string>") && test.Contains("<string>AMPM2_PROFILE=te st</string>")
+                      && MacLoginItem.PointsAt(plist, app) && !MacLoginItem.PointsAt(plist, "/Applications/ampm2.app") && !MacLoginItem.PointsAt(null, app)
+                      && MacLoginItem.BundleFromBaseDirectory("/Applications/ampm2.app/Contents/MacOS/") == "/Applications/ampm2.app"
+                      && MacLoginItem.BundleFromBaseDirectory(@"D:\Projects\ampm2\src\Ampm2.Mac\bin\Release\net10.0\") == null
+                      && MacLoginItem.BundleFromBaseDirectory("/Users/x/Contents/MacOS") == null;
+            Check("macOS login item", ok, plist);
+        }
+
         // codec round trip, split across arbitrary chunk boundaries
         {
             var frame = Amp.Encode(new[] { Amp.Json("{\"a\":[1,2,3]}"), Amp.Str("id:7"), Array.Empty<byte>() });

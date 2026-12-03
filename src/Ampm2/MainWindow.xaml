@@ -587,6 +587,72 @@
                         <ListBox.ItemContainerStyle>
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource RowItem}"/>
                         </ListBox.ItemContainerStyle>
+                        <!-- categories: one collapsible heading per group (only while some app has a category) -->
+                        <ListBox.GroupStyle>
+                            <GroupStyle>
+                                <GroupStyle.ContainerStyle>
+                                    <Style TargetType="GroupItem">
+                                        <Setter Property="Template">
+                                            <Setter.Value>
+                                                <ControlTemplate TargetType="GroupItem">
+                                                    <StackPanel>
+                                                        <ToggleButton x:Name="GroupHeader" Loaded="CategoryHeader_Loaded" Click="CategoryHeader_Click" Cursor="Hand"
+                                                                      Margin="0,10,0,4" ToolTip="Click to collapse or expand · right-click to rename"
+                                                                      AutomationProperties.Name="{Binding Name}">
+                                                            <ToggleButton.Template>
+                                                                <ControlTemplate TargetType="ToggleButton">
+                                                                    <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="8,0" Height="34">
+                                                                        <Grid>
+                                                                            <Grid.ColumnDefinitions>
+                                                                                <ColumnDefinition Width="Auto"/>
+                                                                                <ColumnDefinition Width="Auto"/>
+                                                                                <ColumnDefinition Width="Auto"/>
+                                                                                <ColumnDefinition Width="Auto"/>
+                                                                                <ColumnDefinition Width="Auto"/>
+                                                                                <ColumnDefinition Width="*"/>
+                                                                            </Grid.ColumnDefinitions>
+                                                                            <TextBlock x:Name="chev" Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="9" Width="12"
+                                                                                       Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                                                <TextBlock.RenderTransform><RotateTransform Angle="0"/></TextBlock.RenderTransform>
+                                                                            </TextBlock>
+                                                                            <Border Grid.Column="1" Width="10" Height="10" CornerRadius="3" Margin="8,0,9,0" VerticalAlignment="Center"
+                                                                                    Background="{Binding Name, Converter={StaticResource CategoryBrush}, ConverterParameter=solid}"/>
+                                                                            <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"
+                                                                                       TextTrimming="CharacterEllipsis" MaxWidth="320"/>
+                                                                            <Border Grid.Column="3" CornerRadius="8" Padding="7,1" Margin="9,0,0,0" VerticalAlignment="Center"
+                                                                                    Background="{Binding Name, Converter={StaticResource CategoryBrush}, ConverterParameter=soft}">
+                                                                                <TextBlock Text="{Binding ItemCount}" FontSize="11" FontWeight="SemiBold"
+                                                                                           Foreground="{Binding Name, Converter={StaticResource CategoryBrush}, ConverterParameter=text}"/>
+                                                                            </Border>
+                                                                            <TextBlock x:Name="running" Grid.Column="4" Text="{Binding Items, Converter={StaticResource GroupRunning}}" FontSize="11"
+                                                                                       Foreground="{DynamicResource Online}" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                                                                            <Border Grid.Column="5" Height="1" Margin="12,0,2,0" VerticalAlignment="Center" Background="{DynamicResource BorderBrush}"/>
+                                                                        </Grid>
+                                                                    </Border>
+                                                                    <ControlTemplate.Triggers>
+                                                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                                                                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                                                                        <Trigger Property="IsChecked" Value="False"><Setter TargetName="chev" Property="RenderTransform"><Setter.Value><RotateTransform Angle="-90"/></Setter.Value></Setter></Trigger>
+                                                                        <Trigger SourceName="running" Property="Text" Value=""><Setter TargetName="running" Property="Visibility" Value="Collapsed"/></Trigger>
+                                                                    </ControlTemplate.Triggers>
+                                                                </ControlTemplate>
+                                                            </ToggleButton.Template>
+                                                            <ToggleButton.ContextMenu>
+                                                                <ContextMenu Opened="CategoryHeaderMenu_Opened">
+                                                                    <MenuItem Header="Rename category…" Tag="&#xE8AC;" Click="RenameCategory_Click"/>
+                                                                    <MenuItem Header="Remove category" Tag="&#xE894;" ToolTip="Moves its apps to No category. The apps stay in the Saved list." Click="RemoveCategory_Click"/>
+                                                                </ContextMenu>
+                                                            </ToggleButton.ContextMenu>
+                                                        </ToggleButton>
+                                                        <ItemsPresenter Visibility="{Binding IsChecked, ElementName=GroupHeader, Converter={StaticResource BoolVis}}"/>
+                                                    </StackPanel>
+                                                </ControlTemplate>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Style>
+                                </GroupStyle.ContainerStyle>
+                            </GroupStyle>
+                        </ListBox.GroupStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type ui:SavedApp}">
                                 <Grid Height="50" Background="Transparent">
@@ -603,10 +669,17 @@
                                             <MenuItem Header="Start in pm2" Tag="&#xE768;" Command="{Binding PlacementTarget.Tag.StartSavedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                             <MenuItem Header="Export…" Tag="&#xEDE1;" Command="{Binding PlacementTarget.Tag.ExportSavedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                             <MenuItem Header="Open working folder" Tag="&#xE8B7;" Command="{Binding PlacementTarget.Tag.OpenPathCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding Cwd}"/>
+                                            <MenuItem Header="Category" Tag="&#xE8EC;" SubmenuOpened="CategoryMenu_SubmenuOpened">
+                                                <MenuItem Header="…"/>
+                                            </MenuItem>
                                             <Separator/>
                                             <MenuItem Header="Remove from Saved list…" Tag="&#xE74D;" InputGestureText="Del" Command="{Binding PlacementTarget.Tag.RemoveSavedCommand, RelativeSource={RelativeSource AncestorType=ContextMenu}}" CommandParameter="{Binding}"/>
                                         </ContextMenu>
                                     </Grid.ContextMenu>
+                                    <!-- the category's colour, a thin bar in the row's left padding -->
+                                    <Border Width="3" CornerRadius="1.5" Margin="-8,11,0,11" HorizontalAlignment="Left"
+                                            Background="{Binding Category, Converter={StaticResource CategoryBrush}, ConverterParameter=solid}"
+                                            Visibility="{Binding HasCategory, Converter={StaticResource BoolVis}}"/>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,10,0">
                                         <StackPanel Orientation="Horizontal">
                                             <Ellipse Width="8" Height="8" Fill="{Binding StateBrush}" Margin="0,1,9,0" VerticalAlignment="Center"/>
@@ -708,6 +781,7 @@
                             <TextBlock VerticalAlignment="Center" Margin="0,0,14,0"><Run Text="{Binding SavedSelectedCount, Mode=OneWay}" FontWeight="SemiBold"/><Run Text=" selected" Foreground="{DynamicResource TextDim}"/></TextBlock>
                             <Button Style="{StaticResource Btn}" Content="Start missing" Padding="10,4" Margin="0,0,6,0" Command="{Binding StartSavedCommand}"/>
                             <Button Style="{StaticResource Btn}" Content="Export…" Padding="10,4" Margin="0,0,6,0" Command="{Binding ExportSavedCommand}"/>
+                            <Button Style="{StaticResource Btn}" Content="Category…" Padding="10,4" Margin="0,0,6,0" Click="CategoryButton_Click"/>
                             <Button Style="{StaticResource Btn}" Content="Remove…" Padding="10,4" Command="{Binding RemoveSavedCommand}" Foreground="{DynamicResource Errored}"/>
                         </StackPanel>
                     </Border>
@@ -852,6 +926,14 @@
                                         Command="{Binding DataContext.ExportSavedCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xEDE1;" FontSize="11" Margin="0,0,6,0"/><TextBlock Text="Export…"/></StackPanel>
                                 </Button>
+                                <Button Style="{StaticResource Btn}" Padding="11,5" Margin="0,0,6,6" Click="CategoryButton_Click" ToolTip="Group this app under a heading in the Saved list"
+                                        AutomationProperties.Name="Category">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE8EC;" FontSize="11" Margin="0,0,6,0"/>
+                                        <TextBlock><Run Text="Category: "/><Run Text="{Binding GroupName, Mode=OneWay}"/></TextBlock>
+                                        <TextBlock Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="9" Margin="7,1,0,0"/>
+                                    </StackPanel>
+                                </Button>
                                 <Button Style="{StaticResource Btn}" Padding="11,5" Margin="0,0,6,6" Foreground="{DynamicResource Errored}"
                                         Command="{Binding DataContext.RemoveSavedCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding}">
                                     <StackPanel Orientation="Horizontal"><TextBlock Style="{StaticResource Glyph}" Text="&#xE74D;" FontSize="11" Margin="0,0,6,0"/><TextBlock Text="Remove…"/></StackPanel>
@@ -959,7 +1041,17 @@
                                         </ToggleButton.Template>
                                     </ToggleButton>
                                     <Button Style="{StaticResource IconBtn}" Content="&#xE72C;" ToolTip="Reload from files" Command="{Binding DataContext.ReloadLogsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
-                                    <Button Style="{StaticResource IconBtn}" Content="&#xE894;" ToolTip="Clear view" Command="{Binding DataContext.ClearLogsCommand, RelativeSource={RelativeSource AncestorType=Window}}"/>
+                                    <Button x:Name="ClearLogsButton" Style="{StaticResource IconBtn}" Content="&#xE74D;" ToolTip="Clear logs" Click="ClearLogsButton_Click"
+                                            AutomationProperties.Name="Clear logs">
+                                        <Button.ContextMenu>
+                                            <ContextMenu>
+                                                <MenuItem Header="Clear view" Tag="&#xE894;" ToolTip="Empties this view only. The log files keep their lines, and Reload brings them back."
+                                                          Command="{Binding ClearLogsCommand}"/>
+                                                <MenuItem x:Name="ClearLogFilesItem" Header="Clear log files…" Tag="&#xE74D;" ToolTip="Empties this process's log files (pm2 flush). This cannot be undone."
+                                                          Command="{Binding FlushCommand}"/>
+                                            </ContextMenu>
+                                        </Button.ContextMenu>
+                                    </Button>
                                     <Button Style="{StaticResource IconBtn}" Content="&#xE8A7;" ToolTip="Open stdout log file" Command="{Binding DataContext.OpenFileCommand, RelativeSource={RelativeSource AncestorType=Window}}" CommandParameter="{Binding P.OutLog}"/>
                                 </StackPanel>
                             </Grid>
@@ -1320,6 +1412,9 @@
                 <StackPanel>
                     <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Message}" Foreground="{DynamicResource TextDim}" TextWrapping="Wrap" Margin="0,10,0,20" LineHeight="19"/>
+                    <TextBox x:Name="DialogInput" Style="{StaticResource ClearableField}" Text="{Binding InputText, UpdateSourceTrigger=PropertyChanged}" Margin="0,-8,0,20"
+                             MaxLength="60" AutomationProperties.Name="{Binding Title}"
+                             Visibility="{Binding HasInput, Converter={StaticResource BoolVis}}"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                         <Button x:Name="DialogCancel" Style="{StaticResource Btn}" Content="{Binding CancelText}" Margin="0,0,8,0" Click="DialogCancel_Click"/>
                         <Button x:Name="DialogOk" Content="{Binding OkText}" Click="DialogOk_Click">

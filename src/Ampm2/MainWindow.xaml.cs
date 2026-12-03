@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Linq;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using Ampm2.Sys;
@@ -38,7 +40,12 @@ public partial class MainWindow : Window
             if (e.PropertyName == nameof(MainViewModel.ViewMode)) (vm.IsSavedView ? ViewSaved : ViewProcesses).IsChecked = true;
             if (e.PropertyName == nameof(MainViewModel.HasDialog) && vm.HasDialog)
                 Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Input,
-                    () => { if (vm.Dialog?.Danger == true) DialogCancel.Focus(); else DialogOk.Focus(); });
+                    () =>
+                    {
+                        if (vm.Dialog?.HasInput == true) { DialogInput.Focus(); DialogInput.SelectAll(); }
+                        else if (vm.Dialog?.Danger == true) DialogCancel.Focus();
+                        else DialogOk.Focus();
+                    });
         };
         StateChanged += (_, _) =>
         {
@@ -68,13 +75,25 @@ public partial class MainWindow : Window
             // Escape cancels. Enter/Space press only the FOCUSED dialog button, and destructive dialogs
             // open with Cancel focused, so a stray Enter typed while ampm2 grabs focus never confirms a delete.
             if (e.Key == Key.Escape) { _vm.CloseDialog(false); e.Handled = true; }
+            else if (DialogInput.IsKeyboardFocusWithin)
+            {
+                // a prompt: Enter confirms, Tab moves on to the buttons, every other key types
+                if (e.Key == Key.Enter) { _vm.CloseDialog(true); e.Handled = true; }
+                else if (e.Key == Key.Tab) { DialogOk.Focus(); e.Handled = true; }
+            }
             else if (e.Key is Key.Enter or Key.Space)
             {
                 if (Keyboard.FocusedElement == DialogOk) _vm.CloseDialog(true);
                 else if (Keyboard.FocusedElement == DialogCancel) _vm.CloseDialog(false);
                 e.Handled = true;
             }
-            else if (e.Key == Key.Tab) { (DialogOk.IsKeyboardFocused ? (UIElement)DialogCancel : DialogOk).Focus(); e.Handled = true; }
+            else if (e.Key == Key.Tab)
+            {
+                UIElement next = DialogOk.IsKeyboardFocused ? DialogCancel
+                    : DialogCancel.IsKeyboardFocused && _vm.Dialog?.HasInput == true ? DialogInput : DialogOk;
+                next.Focus();
+                e.Handled = true;
+            }
             return;
         }
         if (_vm.AboutOpen && e.Key == Key.Escape) { _vm.AboutOpen = false; e.Handled = true; return; }
@@ -142,7 +161,14 @@ public partial class MainWindow : Window
         if (sender is RadioButton { Tag: string t } && IsInitialized) _vm.ViewMode = t;
     }
 
-    private void SavedList_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.UpdateSavedSelectionCount();
+    private void SavedList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Ctrl+A / Shift+click must not pick up rows of a collapsed category: bulk actions act on the selection
+        if (_vm.SavedGrouped)
+            foreach (var hidden in e.AddedItems.OfType<SavedApp>().Where(a => _vm.IsCategoryCollapsed(a.GroupName)).ToList())
+                SavedList.SelectedItems.Remove(hidden);
+        _vm.UpdateSavedSelectionCount();
+    }
 
     private void SavedList_KeyDown(object sender, KeyEventArgs e)
     {
@@ -179,6 +205,94 @@ public partial class MainWindow : Window
         cm.PlacementTarget = MoreButton;
         cm.Placement = PlacementMode.Bottom;
         cm.IsOpen = true;
+    }
+
+    /// <summary>Logs tab ▸ Clear logs: "Clear view" (screen only) or "Clear log files…" (pm2 flush of the process shown).</summary>
+    private void ClearLogsButton_Click(object sender, RoutedEventArgs e)
+    {
+        var cm = ClearLogsButton.ContextMenu;
+        cm.DataContext = _vm;
+        // the process whose logs are shown, never the list selection: several rows may be selected
+        ClearLogFilesItem.CommandParameter = ClearLogsButton.DataContext;
+        cm.PlacementTarget = ClearLogsButton;
+        cm.Placement = PlacementMode.Bottom;
+        cm.IsOpen = true;
+    }
+
+    // ---------- Saved list categories ----------
+
+    /// <summary>Fills a menu with the category choices for these apps: each category (the current one checked), No category, New category….</summary>
+    private void FillCategoryMenu(ItemsControl menu, List<SavedApp> apps)
+    {
+        menu.Items.Clear();
+        if (apps.Count == 0) { menu.Items.Add(new MenuItem { Header = "Select an app first", IsEnabled = false }); return; }
+        var current = apps.Select(a => a.Category).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        string? only = current.Count == 1 ? current[0] : null;
+        foreach (var c in _vm.SavedCategoryNames)
+        {
+            var name = c;
+            var mi = new MenuItem { Header = name, IsCheckable = false, IsChecked = only != null && only.Equals(name, StringComparison.OrdinalIgnoreCase) };
+            mi.Click += (_, _) => _vm.SetCategory(apps, name);
+            menu.Items.Add(mi);
+        }
+        var none = new MenuItem { Header = SavedCategories.NoCategory, IsChecked = only == "" };
+        none.Click += (_, _) => _vm.SetCategory(apps, "");
+        menu.Items.Add(none);
+        menu.Items.Add(new Separator());
+        var add = new MenuItem { Header = "New category…", Tag = "" };
+        add.Click += async (_, _) => await _vm.NewCategoryAsync(apps);
+        menu.Items.Add(add);
+    }
+
+    /// <summary>Row context menu ▸ Category: acts on the row, or on the whole selection when the row is part of it.</summary>
+    private void CategoryMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem mi || !ReferenceEquals(e.OriginalSource, mi)) return;
+        FillCategoryMenu(mi, _vm.CategoryTargets(mi.DataContext as SavedApp));
+    }
+
+    /// <summary>Detail pane "Category: …" and the bulk bar's "Category…" button: the same choices in a drop-down.</summary>
+    private void CategoryButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button b) return;
+        var cm = new ContextMenu { PlacementTarget = b, Placement = PlacementMode.Bottom };
+        FillCategoryMenu(cm, _vm.CategoryTargets(b.DataContext as SavedApp));
+        cm.IsOpen = true;
+    }
+
+    private static string GroupNameOf(object? dataContext) => (dataContext as CollectionViewGroup)?.Name?.ToString() ?? "";
+
+    private void CategoryHeader_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton t) t.IsChecked = !_vm.IsCategoryCollapsed(GroupNameOf(t.DataContext));
+    }
+
+    private void CategoryHeader_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton t) _vm.SetCategoryCollapsed(GroupNameOf(t.DataContext), t.IsChecked != true);
+    }
+
+    /// <summary>The No category heading has nothing to rename or remove.</summary>
+    private void CategoryHeaderMenu_Opened(object sender, RoutedEventArgs e)
+    {
+        if (sender is not ContextMenu cm) return;
+        bool named = !GroupNameOf((cm.PlacementTarget as FrameworkElement)?.DataContext).Equals(SavedCategories.NoCategory, StringComparison.Ordinal);
+        foreach (var i in cm.Items.OfType<MenuItem>()) i.IsEnabled = named;
+    }
+
+    private static string HeaderGroupOf(object sender) =>
+        GroupNameOf(((sender as MenuItem)?.Parent as ContextMenu)?.PlacementTarget is FrameworkElement fe ? fe.DataContext : null);
+
+    private async void RenameCategory_Click(object sender, RoutedEventArgs e)
+    {
+        var g = HeaderGroupOf(sender);
+        if (g.Length > 0 && g != SavedCategories.NoCategory) await _vm.RenameCategoryAsync(g);
+    }
+
+    private void RemoveCategory_Click(object sender, RoutedEventArgs e)
+    {
+        var g = HeaderGroupOf(sender);
+        if (g.Length > 0 && g != SavedCategories.NoCategory) _vm.RemoveCategory(g);
     }
 
     private void Splitter_DragCompleted(object sender, DragCompletedEventArgs e) => _vm.Settings.DetailWidth = DetailColumn.ActualWidth;

@@ -39,6 +39,28 @@ public partial class MainWindow : Window
                 if (e.Source == HeaderBar) WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
             };
         }
+        // category headings in the Saved list: styled apart and kept out of keyboard focus (they are not apps)
+        SavedList.ContainerPrepared += (_, e) =>
+        {
+            if (e.Container is not ListBoxItem li) return;
+            bool head = e.Index >= 0 && e.Index < vm.ShownSaved.Count && vm.ShownSaved[e.Index] is SavedGroup;
+            li.Classes.Set("grouphead", head);
+            li.Focusable = !head;
+        };
+        // the detail pane's Category box commits on Enter (also after picking a suggestion) and when focus leaves it,
+        // always for the app that was selected when editing began
+        CategoryBox.GotFocus += (_, _) => _categoryRow ??= vm.SelectedSaved;
+        CategoryBox.LostFocus += (_, _) =>
+        {
+            if (CategoryBox.IsKeyboardFocusWithin) return;
+            var row = _categoryRow; _categoryRow = null;
+            vm.CommitCategory(row, CategoryBox.Text);
+        };
+        CategoryBox.AddHandler(KeyDownEvent, (_, e) =>
+        {
+            if (e.Key == Key.Enter) { vm.CommitCategory(_categoryRow ?? vm.SelectedSaved, CategoryBox.Text); e.Handled = true; }
+            else if (e.Key == Key.Escape && !CategoryBox.IsDropDownOpen) { CategoryBox.Text = vm.SelectedCategoryText; }
+        }, RoutingStrategies.Bubble, handledEventsToo: true);
         vm.LogsAppended += force => Dispatcher.UIThread.Post(() => ScrollLogs(force), DispatcherPriority.Background);
         vm.PropertyChanged += OnVmChanged;
         KeyDown += OnKeyDown;
@@ -64,12 +86,54 @@ public partial class MainWindow : Window
     {
         // destructive dialogs open with Cancel focused, so a stray Enter never confirms a delete
         if (e.PropertyName == nameof(MainViewModel.HasDialog) && _vm.HasDialog)
-            Dispatcher.UIThread.Post(() => { if (_vm.Dialog?.Danger == true) DialogCancel.Focus(); else DialogOk.Focus(); }, DispatcherPriority.Input);
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_vm.Dialog?.HasInput == true) { DialogInput.Focus(); DialogInput.SelectAll(); }
+                else if (_vm.Dialog?.Danger == true) DialogCancel.Focus();
+                else DialogOk.Focus();
+            }, DispatcherPriority.Input);
+    }
+
+    private SavedRow? _categoryRow;
+
+    /// <summary>Row menu ▸ Category: every category (the current one checked), No category, New category….</summary>
+    private void SavedRowMenu_Opening(object? sender, CancelEventArgs e)
+    {
+        if (sender is not ContextMenu menu || menu.DataContext is not SavedRow row) return;
+        var sub = menu.Items.OfType<MenuItem>().FirstOrDefault(m => m.Tag as string == "category");
+        if (sub == null) return;
+        var targets = _vm.SavedTargets(row);
+        sub.Items.Clear();
+        foreach (var cat in _vm.CategorySuggestions)
+        {
+            var c = cat;
+            var mi = new MenuItem { Header = c, ToggleType = MenuItemToggleType.Radio, IsChecked = row.Category.Equals(c, StringComparison.Ordinal) };
+            mi.Click += (_, _) => _vm.SetCategory(targets, c);
+            sub.Items.Add(mi);
+        }
+        if (sub.Items.Count > 0) sub.Items.Add(new Separator());
+        var none = new MenuItem { Header = Ampm2.Sys.SavedCategories.NoCategory, ToggleType = MenuItemToggleType.Radio, IsChecked = !row.HasCategory };
+        none.Click += (_, _) => _vm.SetCategory(targets, "");
+        sub.Items.Add(none);
+        var add = new MenuItem { Header = "New category…" };
+        add.Click += async (_, _) => await _vm.NewCategoryAsync(targets);
+        sub.Items.Add(add);
+    }
+
+    /// <summary>The No category heading has nothing to rename or remove.</summary>
+    private void GroupMenu_Opening(object? sender, CancelEventArgs e)
+    {
+        if (sender is ContextMenu { DataContext: SavedGroup { IsNamed: false } }) e.Cancel = true;
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Escape)
+        if (e.Key == Key.Enter && _vm.Dialog?.HasInput == true && DialogInput.IsFocused)
+        {
+            _vm.CloseDialog(true);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
         {
             // Esc in a search box with text clears it (the × does the same)
             if (SearchBox.IsFocused && !string.IsNullOrEmpty(SearchBox.Text)) { _vm.SearchText = ""; e.Handled = true; }

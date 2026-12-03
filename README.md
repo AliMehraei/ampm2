@@ -34,6 +34,25 @@ The same guide is in [docs/HELP.md](docs/HELP.md), generated from the app's help
 
 ## Install
 
+### macOS: one command
+
+Open **Terminal** and paste:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/AliMehraei/ampm2/main/install-mac.sh | bash
+```
+
+It picks the build for your Mac (Apple Silicon or Intel), downloads the latest release, checks it against
+`SHA256SUMS.txt`, puts `ampm2.app` in Applications and opens it. There is no zip to unpack, nothing to drag and no
+"Apple could not verify…" prompt. Run the same line again to update (or use the in-app update banner). Your settings
+and the Saved list are kept. Remove it with `… | bash -s -- --uninstall` (add `--purge` to remove the settings too).
+macOS 14 (Sonoma) or newer. The script is [install-mac.sh](install-mac.sh); read it first if you like.
+
+The zips are still on the release page for a manual install: unzip, drag `ampm2.app` into Applications, then run
+`xattr -dr com.apple.quarantine /Applications/ampm2.app` once (or System Settings > Privacy & Security > **Open Anyway**).
+
+### Windows
+
 **Installer** (recommended): `setup\ampm2-setup-<version>.exe`, built with `pwsh .\build-installer.ps1`.
 It installs to Program Files with a Start menu entry and an uninstaller, and its **Prerequisites** page checks
 the .NET 10 Desktop Runtime, Node.js and pm2. Missing ones are ticked for installation, and you can untick any of them:
@@ -150,9 +169,12 @@ pwsh .\build-mac.ps1      # from Windows: mac\ampm2-<version>-macos-arm64.zip an
 ```
 
 Each zip holds a self-contained `ampm2.app` (no .NET needed), ad-hoc signed with
-[rcodesign](https://github.com/indygreg/apple-platform-rs) so Apple Silicon runs it. It is not notarized, so the first
-launch needs `xattr -dr com.apple.quarantine /Applications/ampm2.app` or *Privacy & Security > Open Anyway*
-(see `tools/README-mac.txt`, copied next to the zips). macOS 14 or newer.
+[rcodesign](https://github.com/indygreg/apple-platform-rs) so Apple Silicon runs it. It is not notarized. Users install
+it with `install-mac.sh` (see [Install](#install)), which downloads with curl, so no quarantine flag is set and Gatekeeper
+does not block the first launch. A zip downloaded in a browser still needs
+`xattr -dr com.apple.quarantine /Applications/ampm2.app` or *Privacy & Security > Open Anyway*
+(see `tools/README-mac.txt`, copied next to the zips). macOS 14 or newer. Every release must carry `SHA256SUMS.txt`:
+both the installer script and the in-app updater refuse a download they cannot verify.
 
 On macOS pm2 listens on Unix sockets in `~/.pm2` (or `$PM2_HOME`). A Finder-launched app gets a minimal PATH, so ampm2
 reads your login shell's environment once, which finds Homebrew / nvm / volta installs of node and pm2.

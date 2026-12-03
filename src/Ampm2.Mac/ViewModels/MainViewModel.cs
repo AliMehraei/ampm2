@@ -34,6 +34,7 @@ public sealed class MainViewModel : ObservableObject
     private readonly DispatcherTimer _metricsTimer, _listTimer, _retryTimer, _eventDebounce, _logFlush;
     private readonly ConcurrentQueue<LogEvent> _pendingLogs = new();
     private AppLibrary _library = AppLibrary.Load();
+    private readonly SavedCategories _cats = SavedCategories.Load();
     private readonly RunHistory _runs = RunHistory.Load();
     /// <summary>Writes the run history's pending times (on quit).</summary>
     public void FlushRunHistory() => _runs.Flush();
@@ -72,6 +73,7 @@ public sealed class MainViewModel : ObservableObject
         OpenFolderCommand = new Command(p => Reveal(p as string));
         ShowLogsCommand = new Command(p => { if (p is ProcessRow r) Selected = r; DetailTab = "logs"; });
         ClearLogsCommand = new Command(() => Logs.Clear());
+        ClearLogFilesCommand = new Command(p => ClearLogFilesAsync(p as ProcessRow), _ => IsConnected && _selected != null);
         ReloadLogsCommand = new Command(LoadLogHistory);
         SetFilterCommand = new Command(p => { StatusFilter = p as string ?? "all"; RaiseSegments(); });
         SortCommand = new Command(p => SetSort(p as string ?? "id"));
@@ -85,7 +87,7 @@ public sealed class MainViewModel : ObservableObject
         });
         SetTabCommand = new Command(p => { DetailTab = p as string ?? "overview"; RaiseSegments(); });
         SetStreamCommand = new Command(p => { LogStream = p as string ?? "all"; RaiseSegments(); });
-        OpenSettingsCommand = new Command(() => { AboutOpen = false; SettingsOpen = true; });
+        OpenSettingsCommand = new Command(() => { AboutOpen = false; SettingsOpen = true; Raise(nameof(OpenAtLogin)); });
         CloseSettingsCommand = new Command(() => { SettingsOpen = false; Settings.Save(); ApplyIntervals(); });
         OpenAboutCommand = new Command(() => { SettingsOpen = false; AboutOpen = true; _ = Update.CheckAsync(quiet: true); });
         CheckUpdateCommand = Command.Async(() => Update.CheckAsync());
@@ -121,6 +123,9 @@ public sealed class MainViewModel : ObservableObject
         SaveDefinitionCommand = new Command(SaveDefinition, () => SelectedSaved != null && DefinitionDirty);
         RevertDefinitionCommand = new Command(() => DefinitionText = SelectedSaved?.Json ?? "", () => DefinitionDirty);
         RevealSavedFileCommand = new Command(() => Reveal(AppLibrary.FilePath));
+        ToggleGroupCommand = new Command(p => ToggleGroup(p as SavedGroup));
+        RenameCategoryCommand = new Command(p => RenameCategoryAsync(p as SavedGroup), p => p is SavedGroup { IsNamed: true });
+        RemoveCategoryCommand = new Command(p => RemoveCategory(p as SavedGroup), p => p is SavedGroup { IsNamed: true });
 
         AppLibrary.Warning += (t, m) => App.Toast(t, m, ToastKind.Error);
         RebuildSaved();
@@ -140,6 +145,7 @@ public sealed class MainViewModel : ObservableObject
                 Raise(n);
             RefreshSavedStates();
             Command.Requery();
+            App.ScheduleTrayMenu();
         }
     }
     public bool IsConnected => State == ConnState.Connected;
@@ -301,9 +307,33 @@ public sealed class MainViewModel : ObservableObject
         Raise(nameof(TotalCount)); Raise(nameof(IsEmpty));
         SyncLibrary(false);
         App.UpdateTrayTooltip();
+        App.ScheduleTrayMenu();
         Command.Requery();
     }
     private bool _autoSelect = true;
+
+    /// <summary>Every pm2 process (unfiltered), for the menu bar menu.</summary>
+    public IReadOnlyList<ProcessRow> AllProcesses => _all;
+
+    /// <summary>Menu bar menu: start / stop / restart every instance of the app with this pm2 name.</summary>
+    public Task ActOnNameAsync(string name, string verb)
+    {
+        var rows = _all.Where(i => i.Name.Equals(name, StringComparison.Ordinal)
+                                   && (verb == "start" ? i.CanStart : verb != "stop" || i.CanStop)).ToList();
+        return ActOnAsync(rows, verb);
+    }
+
+    /// <summary>Menu bar menu ▸ Logs: the Processes view with this app selected on its Logs tab (clearing a search or filter that hides it).</summary>
+    public void ShowLogsFor(string name)
+    {
+        var row = _all.Where(i => i.Name.Equals(name, StringComparison.Ordinal)).OrderByDescending(i => i.IsOnline).ThenBy(i => i.Id).FirstOrDefault();
+        if (row == null) return;
+        ViewMode = "processes";
+        if (!Items.Contains(row)) { SearchText = ""; StatusFilter = "all"; }
+        Selected = row;
+        DetailTab = "logs";
+        RaiseSegments();
+    }
 
     /// <summary>Rebuilds the visible collection from the filter/sort, moving rows instead of recreating them.</summary>
     private void ApplyView()
@@ -525,6 +555,8 @@ public sealed class MainViewModel : ObservableObject
     public Command OpenFolderCommand { get; }
     public Command ShowLogsCommand { get; }
     public Command ClearLogsCommand { get; }
+    /// <summary>Logs ▸ Clear ▸ Clear log files…: pm2 flush for this process, then an empty view.</summary>
+    public Command ClearLogFilesCommand { get; }
     public Command ReloadLogsCommand { get; }
     public Command SetFilterCommand { get; }
     public Command SortCommand { get; }
@@ -567,6 +599,9 @@ public sealed class MainViewModel : ObservableObject
     public Command SaveDefinitionCommand { get; }
     public Command RevertDefinitionCommand { get; }
     public Command RevealSavedFileCommand { get; }
+    public Command ToggleGroupCommand { get; }
+    public Command RenameCategoryCommand { get; }
+    public Command RemoveCategoryCommand { get; }
 
     private static string Past(string verb) => verb switch
     {
@@ -623,14 +658,29 @@ public sealed class MainViewModel : ObservableObject
         await ActOnAsync(verb == "stop" ? _all.Where(i => i.CanStop).ToList() : _all.ToList(), verb);
     }
 
-    private async Task FlushAsync(ProcessRow? row)
+    private async Task<bool> FlushAsync(ProcessRow? row)
     {
         var t = row ?? _selected;
         if (Settings.ConfirmDestructive && !await ConfirmAsync(t != null ? $"Empty the logs of '{t.Name}'?" : "Empty all pm2 logs?",
-                "The log files are truncated. This cannot be undone.", "Flush", true)) return;
-        if (t != null) await CliAsync("Logs flushed", t.Name, "flush", t.Id.ToString());
-        else await CliAsync("Logs flushed", "All processes", "flush");
+                "The log files are truncated. This cannot be undone.", "Flush", true)) return false;
+        bool ok = t != null ? await CliAsync("Logs flushed", t.Name, "flush", t.Id.ToString())
+                            : await CliAsync("Logs flushed", "All processes", "flush");
         if (LogsVisible) LoadLogHistory();
+        return ok;
+    }
+
+    /// <summary>
+    /// Clear ▸ Clear log files…: the same flush (and confirmation) as the process menu, then the view is emptied and
+    /// lines that were already on their way are dropped, so the old output does not come back.
+    /// </summary>
+    private async Task ClearLogFilesAsync(ProcessRow? row)
+    {
+        var t = row ?? _selected;
+        if (t == null || !await FlushAsync(t)) return;
+        if (_selected != t || !LogsVisible) return;
+        while (_pendingLogs.TryDequeue(out _)) { }
+        Logs.Clear();
+        LoadLogHistory();   // the truncated files: only the stream markers remain
     }
 
     public async Task<bool> CliAsync(string okTitle, string okMessage, params string[] args)
@@ -722,6 +772,7 @@ public sealed class MainViewModel : ObservableObject
             DefinitionText = value?.Json ?? "";
             DefinitionError = "";
             Raise(nameof(ShowSavedDetail)); Raise(nameof(ShowNoSelection));
+            Raise(nameof(SavedListSelection)); Raise(nameof(SelectedCategoryText));
             Command.Requery();
         }
     }
@@ -751,6 +802,7 @@ public sealed class MainViewModel : ObservableObject
             if (!name.Equals(s.Name, StringComparison.OrdinalIgnoreCase)) _library.Remove(s.Name);
             _library.Upsert(o);
             _library.Save();
+            _cats.Rename(s.Name, name);   // the category follows the new name
             DefinitionError = "";
             RebuildSaved(name);
             App.Toast("Saved", name, ToastKind.Success);
@@ -788,17 +840,18 @@ public sealed class MainViewModel : ObservableObject
             if (byName.TryGetValue(name, out var row))
             {
                 row.SetDef(def, updated);
+                row.Category = _cats.Get(name);
                 int cur = SavedItems.IndexOf(row);
                 if (cur != idx) SavedItems.Move(cur, idx);
             }
-            else SavedItems.Insert(idx, new SavedRow(name, def, updated));
+            else SavedItems.Insert(idx, new SavedRow(name, def, updated) { Category = _cats.Get(name) });
             idx++;
         }
         var sel = keep == null ? null : SavedItems.FirstOrDefault(s => s.Name.Equals(keep, StringComparison.OrdinalIgnoreCase));
         if (sel != _selectedSaved) SelectedSaved = sel;
         else if (sel != null && !DefinitionDirty) { _definitionText = sel.Json; Raise(nameof(DefinitionText)); Raise(nameof(DefinitionDirty)); }
         RefreshSavedStates();
-        Raise(nameof(SavedCount)); Raise(nameof(SavedEmptyVisible));
+        Raise(nameof(SavedCount)); Raise(nameof(SavedEmptyVisible)); Raise(nameof(CategorySuggestions));
     }
 
     private void RefreshSavedStates()
@@ -821,7 +874,11 @@ public sealed class MainViewModel : ObservableObject
     // ---------------- saved list: search + filter ----------------
 
     /// <summary>What the Saved list shows: <see cref="SavedItems"/> narrowed by the search box and the All / In pm2 / Not in pm2 filter.</summary>
-    public ObservableCollection<SavedRow> ShownSaved { get; } = new();
+    /// <remarks>
+    /// When any saved app has a category the list is grouped: a <see cref="SavedGroup"/> heading per category (A–Z,
+    /// No category last), each followed by its apps unless it is collapsed. Without categories it holds only rows.
+    /// </remarks>
+    public ObservableCollection<object> ShownSaved { get; } = new();
 
     private string _savedSearch = "";
     public string SavedSearch { get => _savedSearch; set { if (Set(ref _savedSearch, value ?? "")) ApplySavedView(); } }
@@ -840,7 +897,7 @@ public sealed class MainViewModel : ObservableObject
         if (q.Length == 0) return true;
         bool Has(string? v) => v?.Contains(q, StringComparison.OrdinalIgnoreCase) == true;
         var args = s.Def["args"] is JsonArray a ? string.Join(" ", a.Select(x => x?.ToString() ?? "")) : s.Def["args"]?.ToString();
-        return Has(s.Name) || Has(s.Script) || Has(s.Cwd) || Has(args);
+        return Has(s.Name) || Has(s.Script) || Has(s.Cwd) || Has(args) || Has(s.Category);
     }
 
     /// <summary>Syncs <see cref="ShownSaved"/> with the filter, moving rows instead of recreating them (keeps the selection).</summary>
@@ -855,9 +912,34 @@ public sealed class MainViewModel : ObservableObject
               .ThenByDescending(s => s.LastRun ?? DateTime.MinValue)
               .ThenBy(s => s.Name, StringComparer.OrdinalIgnoreCase);
 
+    private readonly Dictionary<string, SavedGroup> _groups = new(StringComparer.OrdinalIgnoreCase);
+    private static readonly IComparer<string> GroupOrder = Comparer<string>.Create(SavedCategories.CompareGroups);
+
+    /// <summary>Grouped only when at least one saved app has a category; otherwise the list looks as it always did.</summary>
+    public bool IsSavedGrouped => SavedItems.Any(s => s.HasCategory);
+
+    private List<object> SavedViewItems()
+    {
+        var shown = SavedItems.Where(SavedMatches).ToList();
+        if (!IsSavedGrouped) return SortSaved(shown).Cast<object>().ToList();
+        var list = new List<object>();
+        foreach (var g in shown.GroupBy(s => s.Category, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, GroupOrder))
+        {
+            if (!_groups.TryGetValue(g.Key, out var head) || !head.Category.Equals(g.Key, StringComparison.Ordinal))
+                _groups[g.Key] = head = new SavedGroup(g.Key);
+            head.Count = g.Count();   // what the search and filter leave visible
+            head.Running = g.Count(s => s.State == "online");
+            head.IsCollapsed = _cats.IsCollapsed(g.Key);
+            head.IsFirst = list.Count == 0;
+            list.Add(head);
+            if (!head.IsCollapsed) list.AddRange(SortSaved(g));
+        }
+        return list;
+    }
+
     private void ApplySavedView()
     {
-        var wanted = SortSaved(SavedItems.Where(SavedMatches)).ToList();
+        var wanted = SavedViewItems();
         for (int i = ShownSaved.Count - 1; i >= 0; i--) if (!wanted.Contains(ShownSaved[i])) ShownSaved.RemoveAt(i);
         for (int i = 0; i < wanted.Count; i++)
         {
@@ -865,9 +947,107 @@ public sealed class MainViewModel : ObservableObject
             if (cur < 0) ShownSaved.Insert(i, wanted[i]);
             else if (cur != i) ShownSaved.Move(cur, i);
         }
-        // a hidden row must not stay selected: Start / Export / Remove act on the selection
+        // a hidden row (search, filter or a collapsed group) must not stay selected: Start / Export / Remove act on the selection
         if (_selectedSaved != null && !wanted.Contains(_selectedSaved)) SelectedSaved = null;
         Raise(nameof(InPm2Count)); Raise(nameof(SavedNoMatches));
+    }
+
+    // ---------------- saved list: categories ----------------
+
+    /// <summary>
+    /// The Saved list's SelectedItem. Headings are not apps: selecting one (arrow keys) moves on to the nearest app in
+    /// the direction of travel, or stays where it was.
+    /// </summary>
+    public object? SavedListSelection
+    {
+        get => _selectedSaved;
+        set
+        {
+            if (value is SavedRow r) { SelectedSaved = r; return; }
+            if (value is SavedGroup g)
+            {
+                int gi = ShownSaved.IndexOf(g), cur = _selectedSaved == null ? -1 : ShownSaved.IndexOf(_selectedSaved);
+                var next = gi < 0 ? null
+                    : gi > cur ? ShownSaved.Skip(gi + 1).OfType<SavedRow>().FirstOrDefault()
+                    : ShownSaved.Take(gi).OfType<SavedRow>().LastOrDefault();
+                if (next != null) SelectedSaved = next;
+                Dispatcher.UIThread.Post(() => Raise(nameof(SavedListSelection)));   // put the list back on the app
+                return;
+            }
+            SelectedSaved = null;
+        }
+    }
+
+    /// <summary>Category suggestions: every category in use, A–Z.</summary>
+    public IReadOnlyList<string> CategorySuggestions => _cats.All;
+    public string SelectedCategoryText => _selectedSaved?.Category ?? "";
+
+    /// <summary>The apps a row's context menu acts on. The Mac Saved list selects one app at a time, so: the clicked row.</summary>
+    public List<SavedRow> SavedTargets(SavedRow row) => new() { row };
+
+    /// <summary>Puts apps in a category ("" = none). A group that receives the selected app is expanded, so it stays in view.</summary>
+    public void SetCategory(IReadOnlyCollection<SavedRow> rows, string? category)
+    {
+        if (rows.Count == 0) return;
+        var c = SavedCategories.Clean(category);
+        bool changed = _cats.Set(rows.Select(r => r.Name), c);
+        if (_selectedSaved != null && rows.Contains(_selectedSaved))
+        {
+            var target = _cats.Get(_selectedSaved.Name);
+            if (_cats.IsCollapsed(target)) _cats.SetCollapsed(target, false);
+        }
+        RefreshCategories();
+        if (changed && rows.Count > 1)
+            App.Toast("Category", (c.Length == 0 ? "Removed from " : $"Moved to {_cats.Get(rows.First().Name)}: ") + $"{rows.Count} apps.", ToastKind.Success);
+    }
+
+    /// <summary>The detail pane's Category box: commits what was typed (Enter or leaving the box).</summary>
+    public void CommitCategory(SavedRow? row, string? text)
+    {
+        if (row == null || !SavedItems.Contains(row)) return;
+        if (!SavedCategories.Clean(text).Equals(row.Category, StringComparison.Ordinal)) SetCategory(new[] { row }, text);
+        Raise(nameof(SelectedCategoryText));   // shows the stored spelling ("backend" -> "Backend")
+    }
+
+    public async Task NewCategoryAsync(IReadOnlyCollection<SavedRow> rows)
+    {
+        if (rows.Count == 0) return;
+        var name = await PromptAsync("New category", rows.Count == 1 ? $"Put '{rows.First().Name}' in a new category." : $"Put {rows.Count} apps in a new category.",
+            "", "Category name", "Create");
+        if (SavedCategories.Clean(name).Length > 0) SetCategory(rows, name);
+    }
+
+    private void ToggleGroup(SavedGroup? g)
+    {
+        if (g == null) return;
+        _cats.SetCollapsed(g.Category, !g.IsCollapsed);
+        ApplySavedView();
+    }
+
+    private async Task RenameCategoryAsync(SavedGroup? g)
+    {
+        if (g is not { IsNamed: true }) return;
+        var name = await PromptAsync("Rename category", $"New name for '{g.Category}'. An existing category of that name takes in its apps.",
+            g.Category, "Category name", "Rename");
+        if (SavedCategories.Clean(name) is not { Length: > 0 } clean || clean.Equals(g.Category, StringComparison.Ordinal)) return;
+        _cats.RenameCategory(g.Category, clean);
+        RefreshCategories();
+    }
+
+    private void RemoveCategory(SavedGroup? g)
+    {
+        if (g is not { IsNamed: true }) return;
+        var apps = SavedItems.Where(s => s.Category.Equals(g.Category, StringComparison.OrdinalIgnoreCase)).ToList();
+        _cats.Set(apps.Select(a => a.Name), "");
+        RefreshCategories();
+        App.Toast("Category removed", $"{g.Category}: {apps.Count} app{(apps.Count == 1 ? "" : "s")} now have no category.", ToastKind.Success);
+    }
+
+    private void RefreshCategories()
+    {
+        foreach (var s in SavedItems) s.Category = _cats.Get(s.Name);
+        Raise(nameof(CategorySuggestions)); Raise(nameof(SelectedCategoryText)); Raise(nameof(IsSavedGrouped));
+        ApplySavedView();
     }
 
     private async Task StartSavedAsync(List<SavedRow> apps)
@@ -896,6 +1076,7 @@ public sealed class MainViewModel : ObservableObject
             return;
         _library.Remove(row.Name);
         _library.Save();
+        _cats.Forget(new[] { row.Name });
         RebuildSaved();
     }
 
@@ -973,6 +1154,23 @@ public sealed class MainViewModel : ObservableObject
     public bool MinimizeToMenuBar { get => Settings.MinimizeToMenuBar; set { Settings.MinimizeToMenuBar = value; Raise(); } }
     public bool ConfirmDestructive { get => Settings.ConfirmDestructive; set { Settings.ConfirmDestructive = value; Raise(); } }
 
+    /// <summary>Settings ▸ Open ampm2 at login: a LaunchAgent that starts this ampm2.app hidden in the menu bar (see <see cref="MacLoginItem"/>).</summary>
+    public bool OpenAtLogin
+    {
+        get => MacLoginItem.IsEnabled;
+        set
+        {
+            if (value == MacLoginItem.IsEnabled) return;
+            try { MacLoginItem.SetEnabled(value); }
+            catch (Exception ex) { App.Toast("Could not change the login item", ex.Message, ToastKind.Error); }
+            Dispatcher.UIThread.Post(() => Raise(nameof(OpenAtLogin)));   // the switch shows what is really on disk
+        }
+    }
+    public bool CanOpenAtLogin => MacLoginItem.Available;
+    public string OpenAtLoginHint => CanOpenAtLogin
+        ? "ampm2 starts hidden in the menu bar when you log in."
+        : "Available when ampm2 runs as ampm2.app on macOS.";
+
     private DialogModel? _dialog;
     public DialogModel? Dialog { get => _dialog; private set { if (Set(ref _dialog, value)) Raise(nameof(HasDialog)); } }
     public bool HasDialog => _dialog != null;
@@ -987,6 +1185,17 @@ public sealed class MainViewModel : ObservableObject
         finally { if (Dialog == d) Dialog = null; }
     }
     public void CloseDialog(bool result) => Dialog?.Result.TrySetResult(result);
+
+    /// <summary>The confirm dialog with a text box: the text, or null when cancelled.</summary>
+    public async Task<string?> PromptAsync(string title, string message, string initial, string placeholder, string ok)
+    {
+        Dialog?.Result.TrySetResult(false);
+        var d = new DialogModel { Title = title, Message = message, OkText = ok, HasInput = true, InputText = initial, Placeholder = placeholder };
+        Dialog = d;
+        App.EnsureMainWindowVisible();
+        try { return await d.Result.Task ? d.InputText : null; }
+        finally { if (Dialog == d) Dialog = null; }
+    }
 
     // ================= shell helpers =================
 

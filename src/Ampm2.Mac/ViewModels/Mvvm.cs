@@ -86,5 +86,9 @@ public sealed class DialogModel
     public string Message { get; init; } = "";
     public string OkText { get; init; } = "OK";
     public bool Danger { get; init; }
+    /// <summary>A prompt: the dialog shows a text box bound to <see cref="InputText"/>.</summary>
+    public bool HasInput { get; init; }
+    public string InputText { get; set; } = "";
+    public string Placeholder { get; init; } = "";
     public TaskCompletionSource<bool> Result { get; } = new();
 }

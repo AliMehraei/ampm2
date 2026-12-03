@@ -126,7 +126,7 @@ The Logs tab first shows the end of the stdout and stderr files, then a "live" m
 - **all · out · err**: Show both streams, or only one.
 - **Pause**: Freezes the view. New lines are kept and appear when you resume.
 - **Reload**: Reads the log files again.
-- **Clear**: Empties the view. The log files are not touched.
+- **Clear logs (trash icon)**: Opens two choices. Clear view empties the screen only; the log files keep their lines, and Reload brings them back. Clear log files… empties this process's log files (pm2 flush) after you confirm, and cannot be undone.
 - **Open log file** *(Windows)*: Opens the stdout log in your default editor.
 - **Follow**: The view follows new lines while you are at the bottom. Scroll up to read, and it stays put.
 - **Flush logs** *(macOS)*: Empties the log files themselves (pm2 flush). Right-click a process to flush its logs.
@@ -161,6 +161,19 @@ pm2 keeps its list in dump.pm2, but that file is easy to lose: pm2 does not star
 - **Sort: A–Z**: Alphabetical by name. ampm2 remembers the sort you choose.
 
 > Last run is what ampm2 has seen: it records an app while it runs and ampm2 is open (also in the tray or menu bar). The times are kept in run-history.json next to the Saved list, not in the list itself, so exports stay plain ecosystem files.
+
+### Categories
+
+Group saved apps under headings such as Backend, Frontend or Tools. As soon as one app has a category, the list shows a heading for each category, A–Z, with No category last. Each heading shows how many apps it holds that match the search and filter.
+
+- **Set a category** *(Windows)*: Right-click a saved app ▸ Category, or use the Category button in its details pane. Pick an existing category, No category, or New category… to type a new name. When several apps are selected, the choice applies to all of them; the bar at the bottom also has a Category… button.
+- **Set a category** *(macOS)*: Right-click a saved app ▸ Category and pick an existing category, No category, or New category… to type a new name. Or type in the Category box of its details pane (it suggests the existing ones); it is saved when you press Return or leave the box.
+- **Collapse a group** *(Windows)*: Click its heading. ampm2 remembers which groups are collapsed. Apps in a collapsed group are never selected, so bulk actions only touch what you can see.
+- **Collapse a group** *(macOS)*: Click its heading. ampm2 remembers which groups are collapsed. The arrow keys skip the headings and the apps of collapsed groups.
+- **Headings**: Each category has its own colour: the square on its heading and a thin bar beside its apps. A heading also shows how many apps it holds and, while some of them run in pm2, how many are running.
+- **Rename or remove a category**: Right-click its heading. Renaming to the name of another category merges the two. Remove category moves its apps to No category; the apps stay in the Saved list.
+
+> Search also matches the category name. Categories are kept in categories.json next to the Saved list, so exports stay plain ecosystem files that pm2 can start as they are.
 
 ### Getting apps back
 
@@ -238,6 +251,8 @@ ampm2 keeps watching: when pm2 starts elsewhere, for example from a terminal, it
 
 > To have ampm2 itself start at sign-in, hidden in the tray, tick that option in the installer, or run install.ps1 -Autostart for the portable build. *(Windows)*
 
+> To have ampm2 itself open when you log in, in the menu bar, turn on Settings ▸ Open ampm2 at login. *(macOS)*
+
 ## pm2 running as administrator
 
 *Why ampm2 may need to run elevated, and how to avoid the UAC prompt.*
@@ -281,6 +296,7 @@ This problem does not exist on macOS. *(macOS)*
 - **Closing the window keeps ampm2 in the menu bar** *(macOS)*: Turn it off to quit when the window closes.
 - **Minimize button hides to the tray** *(Windows)*: Minimizing removes ampm2 from the taskbar and keeps only the tray icon. Click the tray icon to bring the window back. On by default.
 - **Minimizing hides ampm2 to the menu bar** *(macOS)*: Minimizing hides the window instead of sending it to the Dock. Click the menu bar icon to bring it back. On by default.
+- **Open ampm2 at login** *(macOS)*: Starts ampm2 when you log in to your Mac, in the menu bar without opening its window. Off by default.
 - **Start hidden in the tray** *(Windows)*: ampm2 starts without showing its window.
 - **Confirm delete / stop all / flush**: Ask before destructive actions.
 - **GPU rendering** *(Windows)*: Off by default, which saves about 50 MB of memory. Turn it on if animations or scrolling look slow. Needs a restart.
@@ -302,7 +318,8 @@ This problem does not exist on macOS. *(macOS)*
 
 *Working from the macOS menu bar.*
 
-- **Menu bar icon**: Click it to show or hide the window. Its menu has Open ampm2, Restart all, Stop all, Save process list, Help, About ampm2 and Quit ampm2.
+- **Menu bar icon**: Click it to show or hide the window. Its menu has Open ampm2, your processes, Restart all, Stop all, Save process list, Help, About ampm2 and Quit ampm2.
+- **Processes in the menu**: Every pm2 process with its status, running ones first. Point at one for Restart, Stop or Start, and Logs, which opens the window on that process's logs. With many processes, the last item opens the window to show the rest.
 - **Tooltip**: How many processes are online, stopped and errored.
 - **Dock**: Clicking the Dock icon brings the window back after you closed it.
 - **App menu**: ampm2 ▸ About ampm2, Settings… (⌘,) and ampm2 Help (⌘?).
@@ -321,6 +338,10 @@ If pm2 is not installed, ampm2 shows two buttons:
 The Windows installer does the same checks on its Prerequisites page and installs whatever you leave ticked, including the .NET 10 Desktop Runtime ampm2 needs. *(Windows)*
 
 > ampm2 reads your login shell's PATH, so it finds node and pm2 installed with Homebrew, nvm, volta or n, even though apps opened from Finder normally do not see them. *(macOS)*
+
+### Installing ampm2 on a Mac *(macOS)*
+
+Paste this line in Terminal: `curl -fsSL https://raw.githubusercontent.com/AliMehraei/ampm2/main/install-mac.sh | bash`. It picks the build for your Mac, checks the download, puts ampm2 in Applications and opens it, with no zip to unpack and no security prompt. Run it again to update; your settings and the Saved list are kept. Add `bash -s -- --uninstall` instead of `bash` to remove ampm2. *(macOS)*
 
 ## Keyboard shortcuts
 
@@ -350,11 +371,11 @@ The Windows installer does the same checks on its Prerequisites page and install
 *Settings, the Saved list, and pm2's own files.*
 
 - **Settings** *(Windows)*: %APPDATA%\ampm2\settings.json
-- **Saved list** *(Windows)*: %APPDATA%\ampm2\saved-list.json
+- **Saved list** *(Windows)*: %APPDATA%\ampm2\saved-list.json, with categories.json and run-history.json next to it
 - **New process configs** *(Windows)*: %APPDATA%\ampm2\apps\<name>.json
 - **Error log** *(Windows)*: %APPDATA%\ampm2\errors.log (only if something went wrong)
 - **Settings** *(macOS)*: ~/Library/Application Support/ampm2/settings.json
-- **Saved list** *(macOS)*: ~/Library/Application Support/ampm2/saved-list.json
+- **Saved list** *(macOS)*: ~/Library/Application Support/ampm2/saved-list.json, with categories.json and run-history.json next to it
 - **New process configs** *(macOS)*: ~/Library/Application Support/ampm2/apps/<name>.json
 - **pm2** *(Windows)*: Its own folder, usually .pm2 in your home folder (or $PM2_HOME): logs, dump.pm2 and pm2.log. ⋯ ▸ Open pm2 folder opens it.
 - **pm2** *(macOS)*: Its own folder, usually ~/.pm2 (or $PM2_HOME): logs, dump.pm2 and pm2.log.

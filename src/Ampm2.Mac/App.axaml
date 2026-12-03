@@ -91,6 +91,10 @@
             <StreamGeometry x:Key="IcBolt">M7,2V13H10V22L17,10H13L17,2H7Z</StreamGeometry>
             <StreamGeometry x:Key="IcList">M3,4H7V8H3V4M9,5V7H21V5H9M3,10H7V14H3V10M9,11V13H21V11H9M3,16H7V20H3V16M9,17V19H21V17H9</StreamGeometry>
             <StreamGeometry x:Key="IcBookmark">M17,3H7A2,2 0 0,0 5,5V21L12,18L19,21V5C19,3.89 18.1,3 17,3Z</StreamGeometry>
+            <!-- delete-sweep: clear logs (the view and/or the files) -->
+            <StreamGeometry x:Key="IcClearLogs">M15,16H19V18H15V16M15,8H22V10H15V8M15,12H21V14H15V12M3,18A2,2 0 0,0 5,20H11A2,2 0 0,0 13,18V8H3V18M14,5H11L10,4H6L5,5H2V7H14V5Z</StreamGeometry>
+            <StreamGeometry x:Key="IcChevronDown">M7.41,8.58L12,13.17L16.59,8.58L18,10L12,16L6,10L7.41,8.58Z</StreamGeometry>
+            <StreamGeometry x:Key="IcTag">M5.5,7A1.5,1.5 0 0,1 4,5.5A1.5,1.5 0 0,1 5.5,4A1.5,1.5 0 0,1 7,5.5A1.5,1.5 0 0,1 5.5,7M21.41,11.58L12.41,2.58C12.05,2.22 11.55,2 11,2H4C2.89,2 2,2.89 2,4V11C2,11.55 2.22,12.05 2.59,12.41L11.58,21.41C11.95,21.77 12.45,22 13,22C13.55,22 14.05,21.77 14.41,21.41L21.41,14.41C21.78,14.05 22,13.55 22,13C22,12.44 21.77,11.94 21.41,11.58Z</StreamGeometry>
 
             <FontFamily x:Key="Mono">Menlo, SF Mono, Cascadia Mono, Consolas, monospace</FontFamily>
         </ResourceDictionary>
@@ -224,6 +228,15 @@
         </Style>
         <Style Selector="ListBox.rows ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource Selected}"/>
+        </Style>
+        <!-- Saved list category headings: a full-width button, never selected or highlighted as a row -->
+        <Style Selector="ListBox.rows ListBoxItem.grouphead">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="MinHeight" Value="0"/>
+            <Setter Property="Margin" Value="6,0,6,1"/>
+        </Style>
+        <Style Selector="ListBox.rows ListBoxItem.grouphead:pointerover /template/ ContentPresenter#PART_ContentPresenter, ListBox.rows ListBoxItem.grouphead:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="Transparent"/>
         </Style>
         <Style Selector="ListBox.logs ListBoxItem">
             <Setter Property="Padding" Value="4,0"/>
@@ -460,5 +473,30 @@
         </Style>
         <Style Selector="Border.group TextBlock.k"><Setter Property="Foreground" Value="{DynamicResource TextDim}"/><Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="0,0,12,8"/></Style>
         <Style Selector="Border.group SelectableTextBlock.v"><Setter Property="FontSize" Value="12.5"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Margin" Value="0,0,0,8"/></Style>
+        <!-- Saved list category heading button (after the generic Button styles, so it wins) -->
+        <Style Selector="Button.grouphead">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="10,0"/>
+            <Setter Property="Height" Value="34"/>
+            <Setter Property="Margin" Value="0,10,0,0"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        </Style>
+        <Style Selector="Button.grouphead:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource Hover}"/>
+        </Style>
+        <Style Selector="Button.grouphead.first"><Setter Property="Margin" Value="0,2,0,0"/></Style>
+        <Style Selector="Button.grouphead PathIcon.chev">
+            <Setter Property="Width" Value="12"/><Setter Property="Height" Value="12"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextDim}"/>
+            <Setter Property="RenderTransform" Value="rotate(0deg)"/>
+            <Setter Property="Transitions">
+                <Transitions><TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.12"/></Transitions>
+            </Setter>
+        </Style>
+        <Style Selector="Button.grouphead PathIcon.chev.collapsed"><Setter Property="RenderTransform" Value="rotate(-90deg)"/></Style>
     </Application.Styles>
 </Application>

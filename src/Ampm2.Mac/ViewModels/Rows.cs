@@ -184,6 +184,17 @@ public sealed class SavedRow : ObservableObject
     }
     public bool IsMissing => _state == "missing";
 
+    /// <summary>The app's category in the Saved list ("" = none), from <see cref="SavedCategories"/>.</summary>
+    private string _category = "";
+    public string Category
+    {
+        get => _category;
+        set { if (Set(ref _category, value ?? "")) { Raise(nameof(HasCategory)); Raise(nameof(CategoryBrush)); } }
+    }
+    public bool HasCategory => _category.Length > 0;
+    /// <summary>The thin accent bar left of a row in a named category; null (hidden) without one.</summary>
+    public IBrush? CategoryBrush => CategoryColors.Brush(_category);
+
     /// <summary>Last time ampm2 saw this app running (see <see cref="RunHistory"/>); drives the "Last run" sort.</summary>
     private DateTime? _lastRun;
     public DateTime? LastRun { get => _lastRun; set { if (Set(ref _lastRun, value)) Raise(nameof(LastRunText)); } }
@@ -193,4 +204,59 @@ public sealed class SavedRow : ObservableObject
     private string Key => _state switch { "online" => "Online", "errored" => "Errored", "missing" => "Launching", _ => "Stopped" };
     public IBrush StateBrush => StatusBrushes.For(Key);
     public IBrush StateSoftBrush => StatusBrushes.SoftFor(Key);
+}
+
+/// <summary>
+/// A category heading in the grouped Saved list. The list is one flat collection of headings and <see cref="SavedRow"/>s
+/// (Avalonia has no grouping CollectionView); a heading is never selected, clicking it collapses or expands the group.
+/// </summary>
+public sealed class SavedGroup : ObservableObject
+{
+    public SavedGroup(string category)
+    {
+        Category = category;
+        Brush = CategoryColors.Brush(category);
+        SoftBrush = CategoryColors.Brush(category, 0x29);   // ~16 %
+    }
+    /// <summary>The category colour (<see cref="SavedCategories.ColorFor"/>); null for No category, which uses the neutral theme colours.</summary>
+    public IBrush? Brush { get; }
+    public IBrush? SoftBrush { get; }
+
+    private int _running;
+    /// <summary>Visible apps of this group that run in pm2 now.</summary>
+    public int Running { get => _running; set { if (Set(ref _running, value)) { Raise(nameof(HasRunning)); Raise(nameof(RunningText)); } } }
+    public bool HasRunning => _running > 0;
+    public string RunningText => $"● {_running} running";
+
+    private bool _isFirst;
+    /// <summary>The top heading gets less space above it.</summary>
+    public bool IsFirst { get => _isFirst; set => Set(ref _isFirst, value); }
+    /// <summary>The category name as stored; "" for the No category group.</summary>
+    public string Category { get; }
+    public bool IsNamed => Category.Length > 0;
+    public string Title => IsNamed ? Category : SavedCategories.NoCategory;
+
+    private int _count;
+    /// <summary>Apps of this group that the search and filter currently show.</summary>
+    public int Count { get => _count; set { if (Set(ref _count, value)) Raise(nameof(Tip)); } }
+
+    private bool _collapsed;
+    public bool IsCollapsed { get => _collapsed; set { if (Set(ref _collapsed, value)) { Raise(nameof(IsExpanded)); Raise(nameof(Tip)); } } }
+    public bool IsExpanded => !_collapsed;
+    public string Tip => (_collapsed ? "Show" : "Hide") + $" the {_count} app{(_count == 1 ? "" : "s")} in {Title}";
+}
+
+/// <summary>Brushes for <see cref="SavedCategories.ColorFor"/>, cached per colour and opacity.</summary>
+public static class CategoryColors
+{
+    private static readonly System.Collections.Generic.Dictionary<(string, byte), IBrush> Cache = new();
+
+    public static IBrush? Brush(string category, byte alpha = 0xFF)
+    {
+        var hex = SavedCategories.ColorFor(category);
+        if (hex == null || !Color.TryParse(hex, out var c)) return null;
+        if (!Cache.TryGetValue((hex, alpha), out var b))
+            Cache[(hex, alpha)] = b = new SolidColorBrush(Color.FromArgb(alpha, c.R, c.G, c.B));
+        return b;
+    }
 }

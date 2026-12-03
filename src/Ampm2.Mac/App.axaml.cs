@@ -62,7 +62,9 @@ public partial class App : Application
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;   // stays in the menu bar when the window is closed
             _window = new MainWindow(Vm);
             desktop.MainWindow = _window;
-            _window.Show();
+            // Open ampm2 at login (Settings) starts it with --autostart: menu bar icon only, no window
+            if (desktop.Args?.Contains(Ampm2.Sys.MacLoginItem.AutostartArg) == true) Vm.SetVisible(false);
+            else _window.Show();
             desktop.Exit += (_, _) => { settings.Save(); Vm?.FlushRunHistory(); };
             if (desktop.Args?.Contains("--updated") == true) Toast("Updated", $"ampm2 was updated to {AppInfo.Version}.", ToastKind.Success);
         }
@@ -146,6 +148,105 @@ public partial class App : Application
             ? $"ampm2 · {vm.OnlineCount} online" + (vm.StoppedCount > 0 ? $" · {vm.StoppedCount} stopped" : "") + (vm.ErroredCount > 0 ? $" · {vm.ErroredCount} errored" : "")
             : "ampm2 · " + vm.StateText;
         foreach (var t in icons) t.ToolTipText = tip;
+    }
+
+    // ---------------- menu bar menu: running processes ----------------
+
+    private const int TrayMaxProcesses = 15;
+    private static DispatcherTimer? _trayTimer;
+    private static string _traySignature = "";
+    private static readonly List<NativeMenuItemBase> _trayProcessItems = new();
+
+    /// <summary>
+    /// Rebuilds the process section of the menu bar menu soon (at most every 0.6 s however often pm2's list changes).
+    /// The section is only replaced when a name or status changed, so an open menu does not flicker.
+    /// </summary>
+    public static void ScheduleTrayMenu()
+    {
+        if (_trayTimer == null)
+        {
+            _trayTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
+            _trayTimer.Tick += (_, _) =>
+            {
+                _trayTimer.Stop();
+                try { BuildTrayProcesses(); UpdateTrayTooltip(); } catch (Exception ex) { LogError(ex); }
+            };
+        }
+        if (!_trayTimer.IsEnabled) _trayTimer.Start();
+    }
+
+    private record TrayApp(string Name, string Status, int Count);
+
+    private static List<TrayApp> TrayApps(MainViewModel vm) => vm.AllProcesses
+        .GroupBy(p => p.Name, StringComparer.Ordinal)
+        .Select(g => new TrayApp(g.Key,
+            g.Any(p => p.IsOnline) ? "online" : g.Any(p => p.IsErrored) ? "errored" : g.Any(p => p.StatusKey == "Launching") ? "launching" : "stopped",
+            g.Count()))
+        .OrderBy(a => a.Status == "online" ? 0 : 1)
+        .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+        .ToList();
+
+    private static void BuildTrayProcesses()
+    {
+        var vm = Vm;
+        var menu = Current == null ? null : TrayIcon.GetIcons(Current)?.FirstOrDefault()?.Menu;
+        if (vm == null || menu == null) return;
+
+        var apps = vm.IsConnected ? TrayApps(vm) : new List<TrayApp>();
+        var sig = vm.IsConnected ? string.Join("\n", apps.Select(a => $"{a.Name}\t{a.Status}\t{a.Count}")) : "state:" + vm.State;
+        if (sig == _traySignature && _trayProcessItems.Count > 0) return;
+        _traySignature = sig;
+
+        foreach (var old in _trayProcessItems) menu.Items.Remove(old);
+        _trayProcessItems.Clear();
+
+        var items = new List<NativeMenuItemBase>();
+        if (!vm.IsConnected)
+            items.Add(new NativeMenuItem(vm.State == ConnState.NotRunning ? "pm2 is not running" : vm.StateText) { IsEnabled = false });
+        else if (apps.Count == 0)
+            items.Add(new NativeMenuItem("No processes") { IsEnabled = false });
+        else
+        {
+            foreach (var a in apps.Take(TrayMaxProcesses)) items.Add(TrayProcessItem(a));
+            if (apps.Count > TrayMaxProcesses)
+            {
+                var more = new NativeMenuItem($"{apps.Count - TrayMaxProcesses} more…");
+                more.Click += (_, _) => { ShowMainWindow(); vm.SetViewCommand.Execute("processes"); };
+                items.Add(more);
+            }
+        }
+        items.Add(new NativeMenuItemSeparator());
+
+        // right after "Open ampm2" and its separator
+        int at = Math.Min(2, menu.Items.Count);
+        foreach (var it in items) menu.Items.Insert(at++, it);
+        _trayProcessItems.AddRange(items);
+    }
+
+    private static NativeMenuItem TrayProcessItem(TrayApp a)
+    {
+        var dot = a.Status switch { "online" => "●", "errored" => "⚠", "launching" => "◐", _ => "○" };
+        var item = new NativeMenuItem($"{dot}  {a.Name}{(a.Count > 1 ? $" ×{a.Count}" : "")}  ·  {a.Status}");
+        var sub = new NativeMenu();
+        var restart = new NativeMenuItem("Restart");
+        restart.Click += (_, _) => _ = RunTrayAction(a.Name, "restart");
+        var toggle = new NativeMenuItem(a.Status == "online" || a.Status == "launching" ? "Stop" : "Start");
+        var verb = a.Status == "online" || a.Status == "launching" ? "stop" : "start";
+        toggle.Click += (_, _) => _ = RunTrayAction(a.Name, verb);
+        var logs = new NativeMenuItem("Logs");
+        logs.Click += (_, _) => { ShowMainWindow(); Vm?.ShowLogsFor(a.Name); };
+        sub.Items.Add(restart);
+        sub.Items.Add(toggle);
+        sub.Items.Add(new NativeMenuItemSeparator());
+        sub.Items.Add(logs);
+        item.Menu = sub;
+        return item;
+    }
+
+    private static async Task RunTrayAction(string name, string verb)
+    {
+        try { if (Vm != null) await Vm.ActOnNameAsync(name, verb); }
+        catch (Exception ex) { ReportError(ex); }
     }
 
     // ---------------- toasts / clipboard / files ----------------

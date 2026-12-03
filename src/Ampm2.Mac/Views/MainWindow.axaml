@@ -312,20 +312,61 @@
                     </ListBox>
 
                     <!-- saved rows -->
-                    <ListBox Grid.Row="1" Grid.RowSpan="2" Classes="rows" ItemsSource="{Binding ShownSaved}" SelectedItem="{Binding SelectedSaved}"
+                    <ListBox x:Name="SavedList" Grid.Row="1" Grid.RowSpan="2" Classes="rows" ItemsSource="{Binding ShownSaved}" SelectedItem="{Binding SavedListSelection}"
                              IsVisible="{Binding IsSavedView}" Padding="0,0,0,8">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
+                        <ListBox.DataTemplates>
+                            <!-- category heading (only when some app has a category): click to collapse / expand -->
+                            <DataTemplate DataType="vm:SavedGroup">
+                                <Button Classes="grouphead" Classes.first="{Binding IsFirst}" Command="{Binding #Root.DataContext.ToggleGroupCommand}" CommandParameter="{Binding}"
+                                        ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Title}">
+                                    <Button.ContextMenu>
+                                        <ContextMenu Opening="GroupMenu_Opening">
+                                            <MenuItem Header="Rename category…" Command="{Binding #Root.DataContext.RenameCategoryCommand}" CommandParameter="{Binding}"/>
+                                            <MenuItem Header="Remove category" Command="{Binding #Root.DataContext.RemoveCategoryCommand}" CommandParameter="{Binding}"
+                                                      ToolTip.Tip="Its apps stay in the Saved list, with no category"/>
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                    <!-- chevron · colour swatch · name · count pill · running · rule -->
+                                    <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*" VerticalAlignment="Center">
+                                        <PathIcon Classes="chev" Classes.collapsed="{Binding IsCollapsed}" Data="{StaticResource IcChevronDown}" Margin="0,0,8,0"/>
+                                        <Panel Grid.Column="1" Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center">
+                                            <Border CornerRadius="3" Background="{Binding Brush}" IsVisible="{Binding IsNamed}"/>
+                                            <Border CornerRadius="3" Background="{DynamicResource TextFaint}" IsVisible="{Binding !IsNamed}"/>
+                                        </Panel>
+                                        <TextBlock Grid.Column="2" Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Panel Grid.Column="3" VerticalAlignment="Center">
+                                            <Border CornerRadius="8" Padding="7,1" Background="{Binding SoftBrush}" IsVisible="{Binding IsNamed}">
+                                                <TextBlock Text="{Binding Count}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding Brush}"/>
+                                            </Border>
+                                            <Border CornerRadius="8" Padding="7,1" Background="{DynamicResource Surface2}" IsVisible="{Binding !IsNamed}">
+                                                <TextBlock Text="{Binding Count}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextDim}"/>
+                                            </Border>
+                                        </Panel>
+                                        <TextBlock Grid.Column="4" Text="{Binding RunningText}" IsVisible="{Binding HasRunning}" FontSize="11" Margin="8,0,0,0"
+                                                   Foreground="{x:Static vm:StatusBrushes.Online}" VerticalAlignment="Center"/>
+                                        <Border Grid.Column="5" Height="1" Background="{DynamicResource Line}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Button>
+                            </DataTemplate>
+                            <DataTemplate DataType="vm:SavedRow">
                                 <Grid Height="54" ColumnDefinitions="*,Auto,150" Background="Transparent">
                                     <Grid.ContextMenu>
-                                        <ContextMenu>
+                                        <ContextMenu Opening="SavedRowMenu_Opening">
                                             <MenuItem Header="Start in pm2" Command="{Binding #Root.DataContext.StartSavedCommand}" CommandParameter="{Binding}"/>
                                             <MenuItem Header="Export…" Command="{Binding #Root.DataContext.ExportSavedCommand}" CommandParameter="{Binding}"/>
                                             <MenuItem Header="Show working folder" Command="{Binding #Root.DataContext.OpenFolderCommand}" CommandParameter="{Binding Cwd}"/>
                                             <Separator/>
+                                            <!-- filled when the menu opens: every category, No category, New category… -->
+                                            <MenuItem Header="Category" Tag="category">
+                                                <MenuItem Header="No category"/>
+                                            </MenuItem>
+                                            <Separator/>
                                             <MenuItem Header="Remove from Saved list…" Command="{Binding #Root.DataContext.RemoveSavedCommand}" CommandParameter="{Binding}"/>
                                         </ContextMenu>
                                     </Grid.ContextMenu>
+                                    <!-- category accent: a short bar in the row's left padding, apart from the selection background -->
+                                    <Border Width="3" Height="26" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-8,0,0,0"
+                                            Background="{Binding CategoryBrush}" IsVisible="{Binding HasCategory}" IsHitTestVisible="False"/>
                                     <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Margin="0,0,10,0">
                                         <Border Width="16" Height="16" CornerRadius="8" Background="{Binding StateSoftBrush}" Margin="0,0,10,0" VerticalAlignment="Center">
                                             <Ellipse Width="7" Height="7" Fill="{Binding StateBrush}"/>
@@ -355,7 +396,7 @@
                                     </Panel>
                                 </Grid>
                             </DataTemplate>
-                        </ListBox.ItemTemplate>
+                        </ListBox.DataTemplates>
                     </ListBox>
 
                     <!-- ===== states ===== -->
@@ -491,7 +532,18 @@
                                         <PathIcon Data="{StaticResource IcPause}" Width="13" Height="13"/>
                                     </ToggleButton>
                                     <Button Classes="icon" ToolTip.Tip="Reload from files" Command="{Binding #Root.DataContext.ReloadLogsCommand}"><PathIcon Data="{StaticResource IcRestart}"/></Button>
-                                    <Button Classes="icon" ToolTip.Tip="Clear view" Command="{Binding #Root.DataContext.ClearLogsCommand}"><PathIcon Data="{StaticResource IcClose}"/></Button>
+                                    <!-- Clear logs: the on-screen lines only, or the log files too (pm2 flush) -->
+                                    <Button Classes="icon" ToolTip.Tip="Clear logs" AutomationProperties.Name="Clear logs" x:Name="ClearLogsButton">
+                                        <PathIcon Data="{StaticResource IcClearLogs}"/>
+                                        <Button.Flyout>
+                                            <MenuFlyout Placement="BottomEdgeAlignedRight">
+                                                <MenuItem Header="Clear view" Command="{Binding #Root.DataContext.ClearLogsCommand}"
+                                                          ToolTip.Tip="Empties the lines on screen. The log files are not touched; Reload from files brings them back."/>
+                                                <MenuItem Header="Clear log files…" Command="{Binding #Root.DataContext.ClearLogFilesCommand}" CommandParameter="{Binding}"
+                                                          ToolTip.Tip="Empties this process's log files on disk (pm2 flush). This cannot be undone."/>
+                                            </MenuFlyout>
+                                        </Button.Flyout>
+                                    </Button>
                                     <Button Classes="icon" ToolTip.Tip="Show log file in Finder" Command="{Binding #Root.DataContext.OpenFolderCommand}" CommandParameter="{Binding P.OutLog}"><PathIcon Data="{StaticResource IcFolder}"/></Button>
                                 </StackPanel>
                             </DockPanel>
@@ -606,6 +658,14 @@
                                     <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{StaticResource IcDelete}"/><TextBlock Text="Remove…"/></StackPanel>
                                 </Button>
                             </WrapPanel>
+                            <!-- category: pick one, type a new one, or empty for none; applied on Enter or when leaving the box -->
+                            <Grid ColumnDefinitions="Auto,*" Margin="0,12,0,0">
+                                <TextBlock Classes="label" Text="Category" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <AutoCompleteBox x:Name="CategoryBox" Grid.Column="1" Text="{Binding #Root.DataContext.SelectedCategoryText, Mode=OneWay}"
+                                                 ItemsSource="{Binding #Root.DataContext.CategorySuggestions}" FilterMode="Contains" MinimumPrefixLength="0"
+                                                 PlaceholderText="No category" AutomationProperties.Name="Category"
+                                                 ToolTip.Tip="Groups the Saved list. Choose a category or type a new one; leave empty for none."/>
+                            </Grid>
                             <TextBlock Classes="label" Margin="0,12,0,0" Text="Definition · pm2 ecosystem app (edit and save to change how it starts)"/>
                         </StackPanel>
                         <Border Grid.Row="1" Background="{DynamicResource LogBg}" BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,1">
@@ -672,6 +732,11 @@
                     <ToggleSwitch Content="Closing the window keeps ampm2 in the menu bar" IsChecked="{Binding CloseToMenuBar}" OnContent="" OffContent=""/>
                     <ToggleSwitch Content="Minimizing hides ampm2 to the menu bar" IsChecked="{Binding MinimizeToMenuBar}" OnContent="" OffContent=""
                                   AutomationProperties.Name="Minimize to menu bar"/>
+                    <StackPanel>
+                        <ToggleSwitch Content="Open ampm2 at login" IsChecked="{Binding OpenAtLogin}" IsEnabled="{Binding CanOpenAtLogin}" OnContent="" OffContent=""
+                                      AutomationProperties.Name="Open ampm2 at login"/>
+                        <TextBlock Classes="faint" FontSize="11.5" TextWrapping="Wrap" Margin="0,2,0,0" Text="{Binding OpenAtLoginHint}"/>
+                    </StackPanel>
                     <ToggleSwitch Content="Confirm delete / stop all / flush" IsChecked="{Binding ConfirmDestructive}" OnContent="" OffContent=""/>
                     <ToggleSwitch Content="Check for updates and show a banner when one is out" IsChecked="{Binding CheckForUpdates}" OnContent="" OffContent=""/>
                     <DockPanel Margin="0,6,0,0">
@@ -770,6 +835,8 @@
                 <StackPanel Spacing="10">
                     <TextBlock Text="{Binding Title}" FontSize="16" FontWeight="SemiBold" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding Message}" Classes="dim" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                    <TextBox x:Name="DialogInput" Text="{Binding InputText, Mode=TwoWay}" PlaceholderText="{Binding Placeholder}" IsVisible="{Binding HasInput}"
+                             MaxLength="60" Margin="0,-4,0,10" AutomationProperties.Name="{Binding Placeholder}"/>
                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
                         <Button x:Name="DialogCancel" Content="Cancel" Command="{Binding #Root.DataContext.DialogCancelCommand}"/>
                         <Button x:Name="DialogOk" Content="{Binding OkText}" Command="{Binding #Root.DataContext.DialogOkCommand}"

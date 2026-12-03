@@ -142,7 +142,7 @@ public static class HelpContent
             B("all · out · err", "Show both streams, or only one."),
             B("Pause", "Freezes the view. New lines are kept and appear when you resume."),
             B("Reload", "Reads the log files again."),
-            B("Clear", "Empties the view. The log files are not touched."),
+            B("Clear logs (trash icon)", "Opens two choices. Clear view empties the screen only; the log files keep their lines, and Reload brings them back. Clear log files… empties this process's log files (pm2 flush) after you confirm, and cannot be undone."),
             B("Open log file", "Opens the stdout log in your default editor.", W),
             B("Follow", "The view follows new lines while you are at the bottom. Scroll up to read, and it stays put."),
             B("Flush logs", "Empties the log files themselves (pm2 flush). Right-click a process to flush its logs.", M),
@@ -168,6 +168,15 @@ public static class HelpContent
             B("Sort: Last run", "The default. Apps running now come first, then the most recently run, newest first. After a restart, the apps you ran last are at the top, so you can see what to start again. Each row shows \"running now\", \"last run …\" or \"not run yet\"; hover it for the date the app was saved."),
             B("Sort: A–Z", "Alphabetical by name. ampm2 remembers the sort you choose."),
             N("Last run is what ampm2 has seen: it records an app while it runs and ampm2 is open (also in the tray or menu bar). The times are kept in run-history.json next to the Saved list, not in the list itself, so exports stay plain ecosystem files."),
+            H("Categories"),
+            P("Group saved apps under headings such as Backend, Frontend or Tools. As soon as one app has a category, the list shows a heading for each category, A–Z, with No category last. Each heading shows how many apps it holds that match the search and filter."),
+            B("Set a category", "Right-click a saved app ▸ Category, or use the Category button in its details pane. Pick an existing category, No category, or New category… to type a new name. When several apps are selected, the choice applies to all of them; the bar at the bottom also has a Category… button.", W),
+            B("Set a category", "Right-click a saved app ▸ Category and pick an existing category, No category, or New category… to type a new name. Or type in the Category box of its details pane (it suggests the existing ones); it is saved when you press Return or leave the box.", M),
+            B("Collapse a group", "Click its heading. ampm2 remembers which groups are collapsed. Apps in a collapsed group are never selected, so bulk actions only touch what you can see.", W),
+            B("Collapse a group", "Click its heading. ampm2 remembers which groups are collapsed. The arrow keys skip the headings and the apps of collapsed groups.", M),
+            B("Headings", "Each category has its own colour: the square on its heading and a thin bar beside its apps. A heading also shows how many apps it holds and, while some of them run in pm2, how many are running."),
+            B("Rename or remove a category", "Right-click its heading. Renaming to the name of another category merges the two. Remove category moves its apps to No category; the apps stay in the Saved list."),
+            N("Search also matches the category name. Categories are kept in categories.json next to the Saved list, so exports stay plain ecosystem files that pm2 can start as they are."),
             H("Getting apps back"),
             B("Start missing", "Starts every saved app pm2 does not have, then saves pm2's list."),
             B("Start in pm2", "Starts one saved app. Use the row button, the right-click menu or the details pane."),
@@ -219,6 +228,7 @@ public static class HelpContent
             B("Start from Saved list", "Starts pm2 with the apps in ampm2's Saved list. Use this when pm2's own list is empty or out of date."),
             P("ampm2 keeps watching: when pm2 starts elsewhere, for example from a terminal, it connects on its own."),
             N("To have ampm2 itself start at sign-in, hidden in the tray, tick that option in the installer, or run install.ps1 -Autostart for the portable build.", W),
+            N("To have ampm2 itself open when you log in, in the menu bar, turn on Settings ▸ Open ampm2 at login.", M),
         }),
         ("admin", "pm2 running as administrator", "Why ampm2 may need to run elevated, and how to avoid the UAC prompt.", new[]
         {
@@ -248,6 +258,7 @@ public static class HelpContent
             B("Closing the window keeps ampm2 in the menu bar", "Turn it off to quit when the window closes.", M),
             B("Minimize button hides to the tray", "Minimizing removes ampm2 from the taskbar and keeps only the tray icon. Click the tray icon to bring the window back. On by default.", W),
             B("Minimizing hides ampm2 to the menu bar", "Minimizing hides the window instead of sending it to the Dock. Click the menu bar icon to bring it back. On by default.", M),
+            B("Open ampm2 at login", "Starts ampm2 when you log in to your Mac, in the menu bar without opening its window. Off by default.", M),
             B("Start hidden in the tray", "ampm2 starts without showing its window.", W),
             B("Confirm delete / stop all / flush", "Ask before destructive actions."),
             B("GPU rendering", "Off by default, which saves about 50 MB of memory. Turn it on if animations or scrolling look slow. Needs a restart.", W),
@@ -264,7 +275,8 @@ public static class HelpContent
         }),
         ("menubar", "Menu bar and Dock", "Working from the macOS menu bar.", new[]
         {
-            B("Menu bar icon", "Click it to show or hide the window. Its menu has Open ampm2, Restart all, Stop all, Save process list, Help, About ampm2 and Quit ampm2."),
+            B("Menu bar icon", "Click it to show or hide the window. Its menu has Open ampm2, your processes, Restart all, Stop all, Save process list, Help, About ampm2 and Quit ampm2."),
+            B("Processes in the menu", "Every pm2 process with its status, running ones first. Point at one for Restart, Stop or Start, and Logs, which opens the window on that process's logs. With many processes, the last item opens the window to show the rest."),
             B("Tooltip", "How many processes are online, stopped and errored."),
             B("Dock", "Clicking the Dock icon brings the window back after you closed it."),
             B("App menu", "ampm2 ▸ About ampm2, Settings… (⌘,) and ampm2 Help (⌘?)."),
@@ -278,6 +290,8 @@ public static class HelpContent
             S("Install pm2: runs npm install -g pm2."),
             P("The Windows installer does the same checks on its Prerequisites page and installs whatever you leave ticked, including the .NET 10 Desktop Runtime ampm2 needs.", W),
             N("ampm2 reads your login shell's PATH, so it finds node and pm2 installed with Homebrew, nvm, volta or n, even though apps opened from Finder normally do not see them.", M),
+            H("Installing ampm2 on a Mac", M),
+            P("Paste this line in Terminal: `curl -fsSL https://raw.githubusercontent.com/AliMehraei/ampm2/main/install-mac.sh | bash`. It picks the build for your Mac, checks the download, puts ampm2 in Applications and opens it, with no zip to unpack and no security prompt. Run it again to update; your settings and the Saved list are kept. Add `bash -s -- --uninstall` instead of `bash` to remove ampm2.", M),
         }),
         ("keys", "Keyboard shortcuts", "Every shortcut in one place.", new[]
         {
@@ -303,11 +317,11 @@ public static class HelpContent
         ("files", "Where ampm2 keeps its files", "Settings, the Saved list, and pm2's own files.", new[]
         {
             B("Settings", "%APPDATA%\\ampm2\\settings.json", W),
-            B("Saved list", "%APPDATA%\\ampm2\\saved-list.json", W),
+            B("Saved list", "%APPDATA%\\ampm2\\saved-list.json, with categories.json and run-history.json next to it", W),
             B("New process configs", "%APPDATA%\\ampm2\\apps\\<name>.json", W),
             B("Error log", "%APPDATA%\\ampm2\\errors.log (only if something went wrong)", W),
             B("Settings", "~/Library/Application Support/ampm2/settings.json", M),
-            B("Saved list", "~/Library/Application Support/ampm2/saved-list.json", M),
+            B("Saved list", "~/Library/Application Support/ampm2/saved-list.json, with categories.json and run-history.json next to it", M),
             B("New process configs", "~/Library/Application Support/ampm2/apps/<name>.json", M),
             B("pm2", "Its own folder, usually .pm2 in your home folder (or $PM2_HOME): logs, dump.pm2 and pm2.log. ⋯ ▸ Open pm2 folder opens it.", W),
             B("pm2", "Its own folder, usually ~/.pm2 (or $PM2_HOME): logs, dump.pm2 and pm2.log.", M),

@@ -59,6 +59,7 @@ public sealed partial class MainViewModel
         RevertDefinitionCommand = new RelayCommand(() => { DefinitionText = SelectedSaved?.Json ?? ""; }, () => DefinitionDirty);
         OpenSavedFileCommand = new RelayCommand(() => OpenPathCommand.Execute(AppLibrary.FilePath));
         SavedView = new ListCollectionView(SavedItems) { Filter = FilterSaved, CustomSort = new SavedComparer(this) };
+        if (SavedGrouped) SavedView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SavedApp.GroupName)));
         RebuildSaved();
     }
 
@@ -94,6 +95,12 @@ public sealed partial class MainViewModel
         public int Compare(object? x, object? y)
         {
             if (x is not SavedApp a || y is not SavedApp b) return 0;
+            if (vm.SavedGrouped)
+            {
+                // groups follow the order of their first row: named categories A–Z, then No category
+                int g = SavedCategories.CompareGroups(a.Category, b.Category);
+                if (g != 0) return g;
+            }
             if (vm.SavedSort == "recent")
             {
                 int r = (b.Pm2State == "online").CompareTo(a.Pm2State == "online");           // running now first
@@ -116,7 +123,92 @@ public sealed partial class MainViewModel
         var q = _savedSearch.Trim();
         if (q.Length == 0) return true;
         bool Has(string? v) => v?.Contains(q, StringComparison.OrdinalIgnoreCase) == true;
-        return Has(s.Name) || Has(s.Script) || Has(s.Cwd) || Has(ArgsText(s.Def["args"]));
+        return Has(s.Name) || Has(s.Script) || Has(s.Cwd) || Has(ArgsText(s.Def["args"])) || Has(s.Category);
+    }
+
+    // ---------------- categories ----------------
+
+    private readonly SavedCategories _categories = SavedCategories.Load();
+
+    /// <summary>True while at least one app has a category: the list is then grouped under collapsible headings.</summary>
+    public bool SavedGrouped => _categories.Any;
+
+    /// <summary>Every category in use, A–Z.</summary>
+    public IReadOnlyList<string> SavedCategoryNames => _categories.All;
+
+    public bool IsCategoryCollapsed(string group) => _categories.IsCollapsed(group);
+
+    /// <summary>Collapses or expands a group (persisted). Rows hidden by collapsing are deselected, like filtered-out rows.</summary>
+    public void SetCategoryCollapsed(string group, bool collapsed)
+    {
+        _categories.SetCollapsed(group, collapsed);
+        if (!collapsed) return;
+        bool changed = false;
+        foreach (var s in SavedItems.Where(s => s.GroupName.Equals(group, StringComparison.OrdinalIgnoreCase)))
+            if (s.IsSelected) { s.IsSelected = false; changed = true; }
+        if (_selectedSaved?.GroupName.Equals(group, StringComparison.OrdinalIgnoreCase) == true && !DefinitionDirty) SelectedSaved = null;
+        if (changed) UpdateSavedSelectionCount();
+    }
+
+    /// <summary>
+    /// The apps a category choice applies to: the row (or the detail pane's app), or every selected row when that row
+    /// is part of a multi-selection; with no row, the selection.
+    /// </summary>
+    public List<SavedApp> CategoryTargets(SavedApp? row)
+    {
+        var sel = SavedItems.Where(i => i.IsSelected).ToList();
+        if (row == null) return sel.Count > 0 ? sel : _selectedSaved != null ? new List<SavedApp> { _selectedSaved } : new List<SavedApp>();
+        return row.IsSelected && sel.Count > 1 ? sel : new List<SavedApp> { row };
+    }
+
+    /// <summary>Puts the apps in a category ("" = none).</summary>
+    public void SetCategory(IReadOnlyCollection<SavedApp> apps, string? category)
+    {
+        if (apps.Count == 0) return;
+        bool wasGrouped = SavedGrouped;
+        if (!_categories.Set(apps.Select(a => a.Name), category)) return;
+        ApplyCategories(wasGrouped);
+        var c = SavedCategories.Clean(category);
+        var what = apps.Count == 1 ? apps.First().Name : $"{apps.Count} apps";
+        App.Toast(c.Length == 0 ? "Category removed" : "Category set", c.Length == 0 ? what : $"{what} → {_categories.Get(apps.First().Name)}", ToastKind.Success);
+    }
+
+    /// <summary>Asks for a new category name and puts the apps in it.</summary>
+    public async Task NewCategoryAsync(IReadOnlyCollection<SavedApp> apps)
+    {
+        if (apps.Count == 0) return;
+        var what = apps.Count == 1 ? $"'{apps.First().Name}'" : $"{apps.Count} apps";
+        var name = await PromptAsync("New category", $"Group {what} under a new heading in the Saved list.", "", "Create");
+        if (string.IsNullOrWhiteSpace(name)) return;
+        SetCategory(apps, name);
+    }
+
+    public async Task RenameCategoryAsync(string category)
+    {
+        var name = await PromptAsync("Rename category", $"A new name for '{category}'. Using the name of another category merges the two.", category, "Rename");
+        if (name == null || SavedCategories.Clean(name).Length == 0 || name.Trim() == category) return;
+        bool wasGrouped = SavedGrouped;
+        if (_categories.RenameCategory(category, name)) ApplyCategories(wasGrouped);
+    }
+
+    /// <summary>Takes every app out of the category (the apps themselves stay in the Saved list).</summary>
+    public void RemoveCategory(string category)
+    {
+        bool wasGrouped = SavedGrouped;
+        var apps = SavedItems.Where(s => s.Category.Equals(category, StringComparison.OrdinalIgnoreCase)).Select(s => s.Name).ToList();
+        if (_categories.Set(apps, "")) ApplyCategories(wasGrouped);
+    }
+
+    private void ApplyCategories(bool wasGrouped)
+    {
+        foreach (var s in SavedItems) s.Category = _categories.Get(s.Name);
+        if (SavedView != null && wasGrouped != SavedGrouped)
+        {
+            SavedView.GroupDescriptions.Clear();
+            if (SavedGrouped) SavedView.GroupDescriptions.Add(new PropertyGroupDescription(nameof(SavedApp.GroupName)));
+        }
+        Raise(nameof(SavedGrouped)); Raise(nameof(SavedCategoryNames));
+        RefreshSavedView();
     }
 
     /// <summary>pm2 "args" as plain text, whether saved as one string or as an array of strings.</summary>
@@ -209,6 +301,7 @@ public sealed partial class MainViewModel
             if (!name.Equals(s.Name, StringComparison.OrdinalIgnoreCase) && _library.Contains(name))
                 throw new InvalidOperationException($"Another saved app is already named '{name}'.");
             if (!name.Equals(s.Name, StringComparison.OrdinalIgnoreCase)) _library.Remove(s.Name);
+            _categories.Rename(s.Name, name);   // the category follows a renamed app
             _library.Upsert(o);
             _library.Save();
             DefinitionError = "";
@@ -288,6 +381,7 @@ public sealed partial class MainViewModel
             s.Pm2State = !IsConnected ? (State == ConnState.NotRunning ? "missing" : "unknown")
                 : live.TryGetValue(s.Name, out var st) ? st : "missing";
             s.LastRun = _runs.LastRun(s.Name);
+            s.Category = _categories.Get(s.Name);
             s.RaiseLastRunText();   // "today" / "yesterday" move on even when the time does not
         }
         Raise(nameof(MissingCount));
@@ -324,7 +418,10 @@ public sealed partial class MainViewModel
             return;
         foreach (var a in apps) _library.Remove(a.Name);
         _library.Save();
+        bool wasGrouped = SavedGrouped;
+        _categories.Forget(apps.Select(a => a.Name));
         RebuildSaved();
+        if (wasGrouped != SavedGrouped) ApplyCategories(wasGrouped);
     }
 
     // ---------------- import / export ----------------
