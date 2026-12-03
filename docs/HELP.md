@@ -97,8 +97,8 @@ ampm2 talks to the pm2 daemon directly over pm2's own connection, so it stays li
 - **Details pane**: Start or Stop, Restart, Reload and Delete for the selected process.
 - **Above the list**: Start all starts every stopped or errored process, Restart all restarts every process, and Stop all stops every running one. Next to them, Refresh reads the list again.
 - **Header**: Save the process list (pm2 save).
-- **Tray menu** *(Windows)*: Restart all and Stop all are also in the tray icon's menu.
-- **Menu bar** *(macOS)*: Restart all and Stop all are also in the menu bar icon's menu.
+- **Tray menu** *(Windows)*: Restart all and Stop all are also in the tray icon's menu, and so is each process with Restart, Stop or Start, and Logs.
+- **Menu bar** *(macOS)*: Restart all and Stop all are also in the menu bar icon's menu, and so is each process with Restart, Stop or Start, and Logs.
 
 ### Several processes at once *(Windows)*
 
@@ -307,7 +307,8 @@ This problem does not exist on macOS. *(macOS)*
 *Working from the notification area.*
 
 - **Click**: Shows or hides the window.
-- **Right-click**: Open ampm2, Restart all, Stop all, Save process list, Help, About ampm2 and Exit.
+- **Right-click**: Open ampm2, your processes, Restart all, Stop all, Save process list, Help, About ampm2 and Exit.
+- **Processes in the menu**: Every pm2 process with its status, running ones first. Point at one for Restart, Stop or Start, and Logs, which opens the window on that process's logs. With many processes, the last item opens the window to show the rest.
 - **Red dot**: At least one process is errored.
 - **Amber dot**: ampm2 is not connected to pm2.
 - **Tooltip**: How many processes are online, stopped and errored.

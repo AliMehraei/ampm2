@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.3] - 2026-12-03
+
+### Added
+- **Windows: your processes in the tray menu**, as in the macOS menu bar: each with its status, running ones first; point at one for Restart, Stop or Start, and Logs (opens the window on its logs). With more than 15, the last item opens the window.
+
 ## [1.9.2] - 2026-12-03
 
 ### Fixed

@@ -599,6 +599,26 @@ public sealed partial class MainViewModel : ObservableObject
 
     private Task ActAsync(object? p, string verb) => ActOnAsync(Targets(p), verb);
 
+    /// <summary>Tray menu: start, stop or restart every instance of an app (by pm2 name) that the verb applies to.</summary>
+    public Task ActOnNameAsync(string name, string verb)
+    {
+        var rows = Items.Where(i => i.Name.Equals(name, StringComparison.Ordinal)
+                                    && (verb == "start" ? i.CanStart : verb != "stop" || i.CanStop)).ToList();
+        return ActOnAsync(rows, verb);
+    }
+
+    /// <summary>Tray menu ▸ Logs: the Processes view with this app selected on its Logs tab (clearing a search or filter that hides it).</summary>
+    public void ShowLogsFor(string name)
+    {
+        var row = Items.Where(i => i.Name.Equals(name, StringComparison.Ordinal)).OrderByDescending(i => i.IsOnline).ThenBy(i => i.Id).FirstOrDefault();
+        if (row == null) return;
+        ViewMode = "processes";
+        if (!View.Contains(row)) { SearchText = ""; StatusFilter = "all"; }
+        foreach (var x in Items) x.IsSelected = x == row;
+        Selected = row;
+        RequestTab?.Invoke("logs");
+    }
+
     private async Task ActOnAsync(List<ProcessItem> targets, string verb)
     {
         var rpc = _rpc;

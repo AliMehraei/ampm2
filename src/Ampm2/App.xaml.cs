@@ -186,6 +186,8 @@ public partial class App : Application
         bool c = Vm.IsConnected;
         menu.Items.Add(Item("Open ampm2", "", ShowMainWindow));
         menu.Items.Add(new Separator());
+        AddTrayProcesses(menu, Vm);
+        menu.Items.Add(new Separator());
         menu.Items.Add(Item("Restart all", "", () => Vm.RestartAllCommand.Execute(null), c && Vm.TotalCount > 0));
         menu.Items.Add(Item("Stop all", "", () => Vm.StopAllCommand.Execute(null), c && Vm.TotalCount > 0));
         menu.Items.Add(Item("Save process list", "", () => Vm.SaveCommand.Execute(null), c));
@@ -195,6 +197,84 @@ public partial class App : Application
         menu.Items.Add(Item("Exit", "", ExitApp));
         Native.SetForegroundWindow(_tray.Handle);
         menu.IsOpen = true;
+    }
+
+    // ---------------- tray menu: the processes ----------------
+
+    private const int TrayMaxProcesses = 15;
+
+    private sealed record TrayApp(string Name, string Status, int Count);
+
+    /// <summary>
+    /// The processes in the tray menu, as in the macOS menu bar: one line per app (cluster instances together), running
+    /// ones first, then A–Z, at most <see cref="TrayMaxProcesses"/>. Each has Restart, Stop or Start, and Logs.
+    /// </summary>
+    private static void AddTrayProcesses(ContextMenu menu, MainViewModel vm)
+    {
+        if (!vm.IsConnected)
+        {
+            menu.Items.Add(new MenuItem { Header = vm.State == ConnState.NotRunning ? "pm2 is not running" : vm.StateText, IsEnabled = false });
+            return;
+        }
+        var apps = vm.Items
+            .GroupBy(p => p.Name, StringComparer.Ordinal)
+            .Select(g => new TrayApp(g.Key,
+                g.Any(p => p.IsOnline) ? "online" : g.Any(p => p.IsErrored) ? "errored" : g.Any(p => p.Status == "launching") ? "launching" : "stopped",
+                g.Count()))
+            .OrderBy(a => a.Status == "online" ? 0 : 1)
+            .ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        if (apps.Count == 0)
+        {
+            menu.Items.Add(new MenuItem { Header = "No processes", IsEnabled = false });
+            return;
+        }
+        foreach (var a in apps.Take(TrayMaxProcesses)) menu.Items.Add(TrayProcessItem(a, vm));
+        if (apps.Count > TrayMaxProcesses)
+        {
+            var more = new MenuItem { Header = $"{apps.Count - TrayMaxProcesses} more…" };
+            more.Click += (_, _) => { ShowMainWindow(); vm.ViewMode = "processes"; };
+            menu.Items.Add(more);
+        }
+    }
+
+    private static MenuItem TrayProcessItem(TrayApp a, MainViewModel vm)
+    {
+        var colour = a.Status switch { "online" => "Online", "errored" => "Errored", "launching" => "Launching", _ => "Stopped" };
+        var header = new StackPanel { Orientation = Orientation.Horizontal };
+        header.Children.Add(new System.Windows.Shapes.Ellipse
+        {
+            Width = 7, Height = 7, Margin = new Thickness(0, 0, 9, 0), VerticalAlignment = VerticalAlignment.Center,
+            Fill = Current.Resources[colour] as System.Windows.Media.Brush,
+        });
+        header.Children.Add(new TextBlock { Text = a.Count > 1 ? $"{a.Name} ×{a.Count}" : a.Name, VerticalAlignment = VerticalAlignment.Center });
+        header.Children.Add(new TextBlock
+        {
+            Text = a.Status, Margin = new Thickness(10, 0, 0, 0), FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center,
+            Foreground = Current.Resources["TextFaint"] as System.Windows.Media.Brush,
+        });
+        var item = new MenuItem { Header = header };
+        System.Windows.Automation.AutomationProperties.SetName(item, $"{a.Name} {a.Status}");
+
+        bool running = a.Status is "online" or "launching";
+        MenuItem Sub(string text, string glyph, Action act)
+        {
+            var mi = new MenuItem { Header = text, Tag = glyph };
+            mi.Click += (_, _) => act();
+            return mi;
+        }
+        item.Items.Add(Sub("Restart", "", () => _ = TrayAct(vm, a.Name, "restart")));
+        item.Items.Add(running ? Sub("Stop", "", () => _ = TrayAct(vm, a.Name, "stop"))
+                               : Sub("Start", "", () => _ = TrayAct(vm, a.Name, "start")));
+        item.Items.Add(new Separator());
+        item.Items.Add(Sub("Logs", "", () => { ShowMainWindow(); vm.ShowLogsFor(a.Name); }));
+        return item;
+    }
+
+    private static async Task TrayAct(MainViewModel vm, string name, string verb)
+    {
+        try { await vm.ActOnNameAsync(name, verb); }
+        catch (Exception ex) { Toast("ampm2", ex.Message, ToastKind.Error); }
     }
 
     // ---------------- window ----------------

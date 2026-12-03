@@ -124,8 +124,8 @@ public static class HelpContent
             B("Details pane", "Start or Stop, Restart, Reload and Delete for the selected process."),
             B("Above the list", "Start all starts every stopped or errored process, Restart all restarts every process, and Stop all stops every running one. Next to them, Refresh reads the list again."),
             B("Header", "Save the process list (pm2 save)."),
-            B("Tray menu", "Restart all and Stop all are also in the tray icon's menu.", W),
-            B("Menu bar", "Restart all and Stop all are also in the menu bar icon's menu.", M),
+            B("Tray menu", "Restart all and Stop all are also in the tray icon's menu, and so is each process with Restart, Stop or Start, and Logs.", W),
+            B("Menu bar", "Restart all and Stop all are also in the menu bar icon's menu, and so is each process with Restart, Stop or Start, and Logs.", M),
             H("Several processes at once", W),
             P("Select several rows with Ctrl+click or Shift+click. A bar appears below the list with Start, Stop, Restart and Delete for all of them.", W),
             H("Safety"),
@@ -267,7 +267,8 @@ public static class HelpContent
         ("tray", "Tray icon", "Working from the notification area.", new[]
         {
             B("Click", "Shows or hides the window."),
-            B("Right-click", "Open ampm2, Restart all, Stop all, Save process list, Help, About ampm2 and Exit."),
+            B("Right-click", "Open ampm2, your processes, Restart all, Stop all, Save process list, Help, About ampm2 and Exit."),
+            B("Processes in the menu", "Every pm2 process with its status, running ones first. Point at one for Restart, Stop or Start, and Logs, which opens the window on that process's logs. With many processes, the last item opens the window to show the rest."),
             B("Red dot", "At least one process is errored."),
             B("Amber dot", "ampm2 is not connected to pm2."),
             B("Tooltip", "How many processes are online, stopped and errored."),
