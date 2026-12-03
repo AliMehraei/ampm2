@@ -211,6 +211,7 @@ public sealed partial class MainViewModel
         }
         Raise(nameof(SavedGrouped)); Raise(nameof(SavedCategoryNames));
         RefreshSavedView();
+        ApplyProcessGrouping();   // the Processes page shows the same categories
     }
 
     /// <summary>pm2 "args" as plain text, whether saved as one string or as an array of strings.</summary>

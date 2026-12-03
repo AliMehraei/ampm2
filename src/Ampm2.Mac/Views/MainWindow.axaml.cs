@@ -4,6 +4,9 @@ using System.Linq;
 using System.Text;
 using Ampm2.Mac.ViewModels;
 using Avalonia.Controls;
+using Avalonia.VisualTree;
+using Avalonia.Layout;
+using Avalonia;
 using Avalonia.Input.Platform;
 using Avalonia.Input;
 using Avalonia.Interactivity;
@@ -27,6 +30,13 @@ public partial class MainWindow : Window
         ContentGrid.ColumnDefinitions[2].Width = new GridLength(Math.Clamp(vm.Settings.DetailWidth, 320, 900));
         DetailSplitter.DragCompleted += (_, _) => { _vm.Settings.DetailWidth = ContentGrid.ColumnDefinitions[2].ActualWidth; _vm.Settings.Save(); };
         ListCard.SizeChanged += (_, e) => FitListToolbar(e.NewSize.Width);
+        // the header's room changes with the window; the bar's own width with the CPU / RAM text (no loop: the bar's size never triggers a fit)
+        StatsHost.SizeChanged += (_, _) => FitHeaderStats();
+        vm.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(MainViewModel.TotalCpuText) or nameof(MainViewModel.TotalMemText) or nameof(MainViewModel.IsConnected))
+                Dispatcher.UIThread.Post(FitHeaderStats, DispatcherPriority.Background);
+        };
         ContentGrid.SizeChanged += (_, e) => FitDetailPane(e.NewSize.Width);
         if (OperatingSystem.IsMacOS())
         {
@@ -44,6 +54,13 @@ public partial class MainWindow : Window
             };
         }
         // category headings in the Saved list: styled apart and kept out of keyboard focus (they are not apps)
+        ProcessList.ContainerPrepared += (_, e) =>
+        {
+            if (e.Container is not ListBoxItem li) return;
+            bool head = e.Index >= 0 && e.Index < vm.ShownProcesses.Count && vm.ShownProcesses[e.Index] is SavedGroup;
+            li.Classes.Set("grouphead", head);
+            li.Focusable = !head;
+        };
         SavedList.ContainerPrepared += (_, e) =>
         {
             if (e.Container is not ListBoxItem li) return;
@@ -185,6 +202,32 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The details pane never takes the list's minimum width: in a smaller window it gets narrower, not cut off.</summary>
+    /// <summary>
+    /// The header's summary bar never runs under the title or the buttons: with too little room it drops CPU / RAM,
+    /// then the "online / stopped / errored" words, and finally hides.
+    /// </summary>
+    private void FitHeaderStats()
+    {
+        double room = StatsHost.Bounds.Width;
+        if (room <= 0) return;
+        Control[] labels = { StatLabelOnline, StatLabelStopped, StatLabelErrored };
+        // (CPU / RAM, labels) from the fullest to the smallest
+        foreach (var (metrics, words) in new[] { (true, true), (false, true), (false, false) })
+        {
+            StatBar.IsVisible = true;
+            StatMetrics.IsVisible = metrics;
+            foreach (var l in labels) l.IsVisible = words;
+            // a child's visibility does not invalidate its ancestors' measure until the next layout pass: do it here,
+            // or Measure returns the size of the previous step
+            foreach (var c in labels.Append(StatMetrics))
+                for (Visual? v = c; v != null && v != StatsHost; v = v.GetVisualParent())
+                    (v as Layoutable)?.InvalidateMeasure();
+            StatBar.Measure(Avalonia.Size.Infinity);
+            if (StatBar.DesiredSize.Width <= room) return;
+        }
+        StatBar.IsVisible = false;
+    }
+
     private void FitDetailPane(double gridWidth)
     {
         var col = ContentGrid.ColumnDefinitions[2];

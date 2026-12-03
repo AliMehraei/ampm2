@@ -21,6 +21,16 @@ public sealed class ProcessItem : ObservableObject
     public int Id => _p.Id;
     public string IdText => _p.Id.ToString();
     public string Name => _p.Name;
+
+    private string _category = "";
+    /// <summary>The Saved list category of this app (by pm2 name); "" when it has none.</summary>
+    public string Category
+    {
+        get => _category;
+        set { if (Set(ref _category, value ?? "")) Raise(nameof(GroupName)); }
+    }
+    /// <summary>The Processes page heading this row sits under while Categories is on.</summary>
+    public string GroupName => _category.Length > 0 ? _category : SavedCategories.NoCategory;
     public string Status => _p.Status;
     public string Mode => _p.ExecMode == "cluster" ? $"cluster ×{Math.Max(1, _p.Instances)}" : (_p.ExecMode.Length == 0 ? "fork" : _p.ExecMode);
     public bool IsCluster => _p.ExecMode == "cluster";

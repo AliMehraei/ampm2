@@ -37,7 +37,9 @@ public sealed class GroupRunningConverter : IValueConverter
 {
     public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
     {
-        int n = value is IEnumerable items ? items.OfType<SavedApp>().Count(a => a.Pm2State == "online") : 0;
+        int n = value is IEnumerable items
+            ? items.OfType<SavedApp>().Count(a => a.Pm2State == "online") + items.OfType<ProcessItem>().Count(p => p.IsOnline)
+            : 0;
         return n == 0 ? "" : $"● {n} running";
     }
 

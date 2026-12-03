@@ -75,6 +75,7 @@ ampm2 talks to the pm2 daemon directly over pm2's own connection, so it stays li
 - **Search** *(macOS)*: Type part of a name, an id or a script path. The × at the right end of the box, or Esc, clears it.
 - **Filters**: All, Online, Stopped or Errored.
 - **Sort**: Click a column header to sort by it. Click it again to reverse the order. CPU and memory sort highest first.
+- **Categories**: Once some app has a category in the Saved list, the Categories button next to the filters groups the processes under the same headings (A–Z, No category last; the sort applies inside each group). Click a heading to collapse it: the Processes page remembers its own collapsed groups, apart from the Saved list. Turn the button off for the plain list. Search also matches the category.
 
 > Status changes appear instantly, because ampm2 listens to pm2's event bus. CPU and memory are sampled every 2 seconds while the window is visible; change that in Settings.
 

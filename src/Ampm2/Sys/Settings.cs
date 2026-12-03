@@ -17,6 +17,7 @@ public sealed class Settings
     public bool StartMinimized { get; set; }
     public bool ConfirmDestructive { get; set; } = true;
     public bool GpuRendering { get; set; }                    // off = software rendering, the low-memory default
+    public bool ShowProcessCategories { get; set; } = true;   // Processes page: group by the Saved list's categories
     public bool AutoSyncSavedList { get; set; } = true;       // copy pm2's apps into ampm2's Saved list as they change
     public bool SaveAfterStartingSaved { get; set; } = true;  // pm2 save after starting apps from the Saved list
     public string SavedSort { get; set; } = "recent";         // Saved list order: recent (last run first) | name

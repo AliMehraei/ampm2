@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.4] - 2026-12-03
+
+### Added
+- **Categories on the Processes page**, in both apps. Once some app has a category, the **Categories** button next to the status filters groups the processes under the Saved list's headings (same colours, counts and "running" figure; A–Z, *No category* last; the sort applies inside each group). Click a heading to collapse it: the Processes page remembers its own collapsed groups, apart from the Saved list. Turn the button off for the plain list; the choice is remembered. Search also matches the category.
+
+### Changed
+- **A cleaner summary in the header**, in both apps: the online / stopped / errored counts, CPU and RAM now sit in one rounded bar. Each status has its own tint and fades when its count is 0.
+
 ## [1.9.3] - 2026-12-03
 
 ### Added

@@ -24,6 +24,8 @@ public sealed class SavedCategories
     private readonly Dictionary<string, string> _byApp = new(StringComparer.OrdinalIgnoreCase);
     // collapsed groups by category name; "" = the No category group
     private readonly HashSet<string> _collapsed = new(StringComparer.OrdinalIgnoreCase);
+    // the same for the Processes page, which can show the same categories; kept apart so each page folds on its own
+    private readonly HashSet<string> _collapsedProcesses = new(StringComparer.OrdinalIgnoreCase);
     // the colour each category got when it first appeared (a Palette entry), so two categories differ while colours are free
     private readonly Dictionary<string, string> _colors = new(StringComparer.OrdinalIgnoreCase);
 
@@ -89,29 +91,35 @@ public sealed class SavedCategories
         var apps = _byApp.Where(kv => kv.Value.Equals(from, StringComparison.OrdinalIgnoreCase)).Select(kv => kv.Key).ToList();
         if (apps.Count == 0) return false;
         bool wasCollapsed = _collapsed.Contains(from);
+        bool wasCollapsedProcesses = _collapsedProcesses.Contains(from);
         var target = Clean(to);
         bool merges = All.Any(x => !x.Equals(from, StringComparison.OrdinalIgnoreCase) && x.Equals(target, StringComparison.OrdinalIgnoreCase));
         if (target.Length > 0 && !merges && _colors.Remove(from, out var color)) _colors[target] = color;
         foreach (var a in apps) _byApp.Remove(a);
         Set(apps, to);
-        if (wasCollapsed) _collapsed.Add(target.Length == 0 ? "" : All.FirstOrDefault(x => x.Equals(target, StringComparison.OrdinalIgnoreCase)) ?? target);
+        var stored = target.Length == 0 ? "" : All.FirstOrDefault(x => x.Equals(target, StringComparison.OrdinalIgnoreCase)) ?? target;
+        if (wasCollapsed) _collapsed.Add(stored);
+        if (wasCollapsedProcesses) _collapsedProcesses.Add(stored);
         DropUnusedCollapsed();
         Save();
         return true;
     }
 
-    public bool IsCollapsed(string category) => _collapsed.Contains(Clean(category));
+    /// <summary>Whether a category group is folded: in the Saved list, or with <paramref name="processes"/> on the Processes page.</summary>
+    public bool IsCollapsed(string category, bool processes = false) => (processes ? _collapsedProcesses : _collapsed).Contains(Clean(category));
 
-    public void SetCollapsed(string category, bool collapsed)
+    public void SetCollapsed(string category, bool collapsed, bool processes = false)
     {
         var c = Clean(category);
-        if (collapsed ? _collapsed.Add(c) : _collapsed.Remove(c)) Save();
+        var set = processes ? _collapsedProcesses : _collapsed;
+        if (collapsed ? set.Add(c) : set.Remove(c)) Save();
     }
 
     private void DropUnusedCollapsed()
     {
         var used = new HashSet<string>(_byApp.Values, StringComparer.OrdinalIgnoreCase) { "" };
         _collapsed.RemoveWhere(c => !used.Contains(c));
+        _collapsedProcesses.RemoveWhere(c => !used.Contains(c));
     }
 
     public static SavedCategories Load() => Current = Load(FilePath);
@@ -129,6 +137,9 @@ public sealed class SavedCategories
             if (root?["collapsed"] is JsonArray arr)
                 foreach (var v in arr)
                     if (v is JsonValue jv && jv.TryGetValue<string>(out var c)) s._collapsed.Add(Clean(c));
+            if (root?["collapsedProcesses"] is JsonArray parr)
+                foreach (var v in parr)
+                    if (v is JsonValue jv && jv.TryGetValue<string>(out var c)) s._collapsedProcesses.Add(Clean(c));
             if (root?["colors"] is JsonObject co)
                 foreach (var (cat, v) in co)
                     if (v is JsonValue jv && jv.TryGetValue<string>(out var hex) && Array.IndexOf(Palette, hex) >= 0) s._colors[Clean(cat)] = hex;
@@ -153,6 +164,7 @@ public sealed class SavedCategories
             var colors = new JsonObject();
             foreach (var (c, hex) in _colors.OrderBy(k => k.Key, StringComparer.OrdinalIgnoreCase)) colors[c] = hex;
             root["colors"] = colors;
+            root["collapsedProcesses"] = new JsonArray(_collapsedProcesses.OrderBy(c => c, StringComparer.OrdinalIgnoreCase).Select(c => (JsonNode)JsonValue.Create(c)!).ToArray());
             var tmp = _path + ".tmp";
             File.WriteAllText(tmp, root.ToJsonString(new JsonSerializerOptions { WriteIndented = true }), new UTF8Encoding(false));
             File.Move(tmp, _path, true);

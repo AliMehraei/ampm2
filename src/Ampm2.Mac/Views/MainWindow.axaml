@@ -20,6 +20,42 @@
         <KeyBinding Gesture="Cmd+OemComma" Command="{Binding OpenSettingsCommand}"/>
     </Window.KeyBindings>
 
+    <!-- category heading of the Saved list and the Processes page (only when some app has a category): click to collapse / expand -->
+    <Window.DataTemplates>
+        <DataTemplate DataType="vm:SavedGroup">
+            <Button Classes="grouphead" Classes.first="{Binding IsFirst}" Command="{Binding #Root.DataContext.ToggleGroupCommand}" CommandParameter="{Binding}"
+                    ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Title}">
+                <Button.ContextMenu>
+                    <ContextMenu Opening="GroupMenu_Opening">
+                        <MenuItem Header="Rename category…" Command="{Binding #Root.DataContext.RenameCategoryCommand}" CommandParameter="{Binding}"/>
+                        <MenuItem Header="Remove category" Command="{Binding #Root.DataContext.RemoveCategoryCommand}" CommandParameter="{Binding}"
+                                  ToolTip.Tip="Its apps keep running and stay in the Saved list, with no category"/>
+                    </ContextMenu>
+                </Button.ContextMenu>
+                <!-- chevron · colour swatch · name · count pill · running · rule -->
+                <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*" VerticalAlignment="Center">
+                    <PathIcon Classes="chev" Classes.collapsed="{Binding IsCollapsed}" Data="{StaticResource IcChevronDown}" Margin="0,0,8,0"/>
+                    <Panel Grid.Column="1" Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <Border CornerRadius="3" Background="{Binding Brush}" IsVisible="{Binding IsNamed}"/>
+                        <Border CornerRadius="3" Background="{DynamicResource TextFaint}" IsVisible="{Binding !IsNamed}"/>
+                    </Panel>
+                    <TextBlock Grid.Column="2" Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <Panel Grid.Column="3" VerticalAlignment="Center">
+                        <Border CornerRadius="8" Padding="7,1" Background="{Binding SoftBrush}" IsVisible="{Binding IsNamed}">
+                            <TextBlock Text="{Binding Count}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding Brush}"/>
+                        </Border>
+                        <Border CornerRadius="8" Padding="7,1" Background="{DynamicResource Surface2}" IsVisible="{Binding !IsNamed}">
+                            <TextBlock Text="{Binding Count}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextDim}"/>
+                        </Border>
+                    </Panel>
+                    <TextBlock Grid.Column="4" Text="{Binding RunningText}" IsVisible="{Binding HasRunning}" FontSize="11" Margin="8,0,0,0"
+                               Foreground="{x:Static vm:StatusBrushes.Online}" VerticalAlignment="Center"/>
+                    <Border Grid.Column="5" Height="1" Background="{DynamicResource Line}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
+            </Button>
+        </DataTemplate>
+    </Window.DataTemplates>
+
     <Grid RowDefinitions="Auto,Auto,*">
 
         <!-- ================= header ================= -->
@@ -36,42 +72,67 @@
                     </StackPanel>
                 </StackPanel>
 
-                <!-- summary tiles -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" IsVisible="{Binding IsConnected}">
-                    <Border Classes="stat">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <Ellipse Width="8" Height="8" Fill="{x:Static vm:StatusBrushes.Online}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding OnlineCount}" Classes="statnum"/>
-                            <TextBlock Text="online" Classes="statlabel"/>
+                <!-- summary: one bar with the three status segments, then CPU and RAM (same design as the Windows app).
+                     A narrow header drops CPU / RAM first, then the labels, then the bar (MainWindow.FitHeaderStats). -->
+                <Panel x:Name="StatsHost" Grid.Column="1" Margin="12,0" VerticalAlignment="Center" IsVisible="{Binding IsConnected}">
+                    <Panel.Styles>
+                        <Style Selector="Border.statbar">
+                            <Setter Property="Background" Value="{DynamicResource Surface}"/>
+                            <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
+                            <Setter Property="BorderThickness" Value="1"/>
+                            <Setter Property="CornerRadius" Value="11"/>
+                            <Setter Property="Padding" Value="4"/>
+                            <Setter Property="HorizontalAlignment" Value="Center"/>
+                        </Style>
+                        <Style Selector="Border.statseg"><Setter Property="CornerRadius" Value="8"/><Setter Property="Padding" Value="10,4,11,5"/></Style>
+                        <Style Selector="Border.statseg.online"><Setter Property="Background" Value="{x:Static vm:StatusBrushes.OnlineSoft}"/></Style>
+                        <Style Selector="Border.statseg.stopped"><Setter Property="Background" Value="{x:Static vm:StatusBrushes.StoppedSoft}"/></Style>
+                        <Style Selector="Border.statseg.errored"><Setter Property="Background" Value="{x:Static vm:StatusBrushes.ErroredSoft}"/></Style>
+                        <Style Selector="Border.statseg.zero"><Setter Property="Background" Value="Transparent"/><Setter Property="Opacity" Value="0.5"/></Style>
+                        <Style Selector="TextBlock.segnum"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="13"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+                        <Style Selector="TextBlock.seglabel"><Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="{DynamicResource TextDim}"/><Setter Property="Margin" Value="5,0,0,0"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+                        <Style Selector="TextBlock.metlabel"><Setter Property="FontSize" Value="10"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Foreground" Value="{DynamicResource TextFaint}"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="0,0,6,0"/></Style>
+                        <Style Selector="TextBlock.metvalue"><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="VerticalAlignment" Value="Center"/></Style>
+                        <Style Selector="Border.statdiv"><Setter Property="Width" Value="1"/><Setter Property="Background" Value="{DynamicResource Line}"/></Style>
+                    </Panel.Styles>
+                    <Border x:Name="StatBar" Classes="statbar">
+                        <StackPanel Orientation="Horizontal" Spacing="3">
+                            <Border Classes="statseg online" Classes.zero="{Binding NoOnline}" ToolTip.Tip="Processes running">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" Fill="{x:Static vm:StatusBrushes.Online}" Margin="0,1,7,0" VerticalAlignment="Center"/>
+                                    <TextBlock Classes="segnum" Text="{Binding OnlineCount}" Foreground="{x:Static vm:StatusBrushes.Online}"/>
+                                    <TextBlock x:Name="StatLabelOnline" Classes="seglabel" Text="online"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="statseg stopped" Classes.zero="{Binding NoStopped}" ToolTip.Tip="Processes stopped">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" Fill="{x:Static vm:StatusBrushes.Stopped}" Margin="0,1,7,0" VerticalAlignment="Center"/>
+                                    <TextBlock Classes="segnum" Text="{Binding StoppedCount}" Foreground="{x:Static vm:StatusBrushes.Stopped}"/>
+                                    <TextBlock x:Name="StatLabelStopped" Classes="seglabel" Text="stopped"/>
+                                </StackPanel>
+                            </Border>
+                            <Border Classes="statseg errored" Classes.zero="{Binding NoErrored}" ToolTip.Tip="Processes errored">
+                                <StackPanel Orientation="Horizontal">
+                                    <Ellipse Width="7" Height="7" Fill="{x:Static vm:StatusBrushes.Errored}" Margin="0,1,7,0" VerticalAlignment="Center"/>
+                                    <TextBlock Classes="segnum" Text="{Binding ErroredCount}" Foreground="{x:Static vm:StatusBrushes.Errored}"/>
+                                    <TextBlock x:Name="StatLabelErrored" Classes="seglabel" Text="errored"/>
+                                </StackPanel>
+                            </Border>
+                            <StackPanel x:Name="StatMetrics" Orientation="Horizontal" Margin="0,0,10,0">
+                                <Border Classes="statdiv" Margin="8,5"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="Total CPU of all online process trees (100% = one core)">
+                                    <TextBlock Classes="metlabel" Text="CPU"/>
+                                    <TextBlock Classes="metvalue" Text="{Binding TotalCpuText}"/>
+                                </StackPanel>
+                                <Border Classes="statdiv" Margin="12,7"/>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Background="Transparent" ToolTip.Tip="Total resident memory of all online process trees">
+                                    <TextBlock Classes="metlabel" Text="RAM"/>
+                                    <TextBlock Classes="metvalue" Text="{Binding TotalMemText}"/>
+                                </StackPanel>
+                            </StackPanel>
                         </StackPanel>
                     </Border>
-                    <Border Classes="stat">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <Ellipse Width="8" Height="8" Fill="{x:Static vm:StatusBrushes.Stopped}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding StoppedCount}" Classes="statnum"/>
-                            <TextBlock Text="stopped" Classes="statlabel"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="stat">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <Ellipse Width="8" Height="8" Fill="{x:Static vm:StatusBrushes.Errored}" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding ErroredCount}" Classes="statnum"/>
-                            <TextBlock Text="errored" Classes="statlabel"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="stat" ToolTip.Tip="Total CPU of all online process trees (100% = one core)">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <TextBlock Text="CPU" Classes="statlabel"/>
-                            <TextBlock Text="{Binding TotalCpuText}" Classes="statnum"/>
-                        </StackPanel>
-                    </Border>
-                    <Border Classes="stat" ToolTip.Tip="Total resident memory of all online process trees">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <TextBlock Text="RAM" Classes="statlabel"/>
-                            <TextBlock Text="{Binding TotalMemText}" Classes="statnum"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
+                </Panel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Spacing="2">
                     <Button Classes="icon" ToolTip.Tip="Save process list (pm2 save) · ⌘S" Command="{Binding SaveCommand}"><PathIcon Data="{StaticResource IcSave}"/></Button>
@@ -146,6 +207,13 @@
 
                             <!-- bulk actions + refresh (processes) -->
                             <StackPanel x:Name="ProcessActions" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" IsVisible="{Binding IsProcessView}">
+                                <!-- group the list by the Saved list's categories (only once an app has one) -->
+                                <Border Classes="segments" IsVisible="{Binding HasAnyCategory}" Margin="0,0,4,0">
+                                    <ToggleButton Classes="seg" IsChecked="{Binding ShowProcessCategories}" AutomationProperties.Name="Show categories"
+                                                  ToolTip.Tip="Group the processes by their Saved list category">
+                                        <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{StaticResource IcTag}" Width="12" Height="12"/><TextBlock Text="Categories"/></StackPanel>
+                                    </ToggleButton>
+                                </Border>
                                 <Button Classes="small" AutomationProperties.Name="Start all" Command="{Binding StartAllCommand}" ToolTip.Tip="Start every stopped or errored process">
                                     <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{StaticResource IcPlay}" Foreground="{x:Static vm:StatusBrushes.Online}"/><TextBlock Text="Start all"/></StackPanel>
                                 </Button>
@@ -249,10 +317,10 @@
                     </Grid>
 
                     <!-- process rows -->
-                    <ListBox x:Name="ProcessList" Grid.Row="2" Classes="rows" ItemsSource="{Binding Items}" SelectedItem="{Binding Selected}"
+                    <ListBox x:Name="ProcessList" Grid.Row="2" Classes="rows" ItemsSource="{Binding ShownProcesses}" SelectedItem="{Binding ProcessListSelection}"
                              IsVisible="{Binding ShowList}" Padding="0,0,0,8" DoubleTapped="ProcessList_DoubleTapped">
-                        <ListBox.ItemTemplate>
-                            <DataTemplate>
+                        <ListBox.DataTemplates>
+                            <DataTemplate DataType="vm:ProcessRow">
                                 <Grid Height="54" ColumnDefinitions="*,92,92,92,Auto,Auto,Auto" Background="Transparent">
                                     <Grid.ContextMenu>
                                         <ContextMenu>
@@ -268,6 +336,11 @@
                                             <MenuItem Header="Delete…" Command="{Binding #Root.DataContext.DeleteCommand}" CommandParameter="{Binding}"/>
                                         </ContextMenu>
                                     </Grid.ContextMenu>
+                                    <!-- category accent while the list is grouped -->
+                                    <Border Width="3" Height="26" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-8,0,0,0"
+                                            Background="{Binding CategoryBrush}" IsHitTestVisible="False">
+                                        <Border.IsVisible><MultiBinding Converter="{x:Static BoolConverters.And}"><Binding Path="HasCategory"/><Binding Path="ShowAccent"/></MultiBinding></Border.IsVisible>
+                                    </Border>
 
                                     <!-- name -->
                                     <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Margin="0,0,8,0">
@@ -319,46 +392,13 @@
                                     </Panel>
                                 </Grid>
                             </DataTemplate>
-                        </ListBox.ItemTemplate>
+                        </ListBox.DataTemplates>
                     </ListBox>
 
                     <!-- saved rows -->
                     <ListBox x:Name="SavedList" Grid.Row="1" Grid.RowSpan="2" Classes="rows" ItemsSource="{Binding ShownSaved}" SelectedItem="{Binding SavedListSelection}"
                              IsVisible="{Binding IsSavedView}" Padding="0,0,0,8">
                         <ListBox.DataTemplates>
-                            <!-- category heading (only when some app has a category): click to collapse / expand -->
-                            <DataTemplate DataType="vm:SavedGroup">
-                                <Button Classes="grouphead" Classes.first="{Binding IsFirst}" Command="{Binding #Root.DataContext.ToggleGroupCommand}" CommandParameter="{Binding}"
-                                        ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Title}">
-                                    <Button.ContextMenu>
-                                        <ContextMenu Opening="GroupMenu_Opening">
-                                            <MenuItem Header="Rename category…" Command="{Binding #Root.DataContext.RenameCategoryCommand}" CommandParameter="{Binding}"/>
-                                            <MenuItem Header="Remove category" Command="{Binding #Root.DataContext.RemoveCategoryCommand}" CommandParameter="{Binding}"
-                                                      ToolTip.Tip="Its apps stay in the Saved list, with no category"/>
-                                        </ContextMenu>
-                                    </Button.ContextMenu>
-                                    <!-- chevron · colour swatch · name · count pill · running · rule -->
-                                    <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*" VerticalAlignment="Center">
-                                        <PathIcon Classes="chev" Classes.collapsed="{Binding IsCollapsed}" Data="{StaticResource IcChevronDown}" Margin="0,0,8,0"/>
-                                        <Panel Grid.Column="1" Width="10" Height="10" Margin="0,0,8,0" VerticalAlignment="Center">
-                                            <Border CornerRadius="3" Background="{Binding Brush}" IsVisible="{Binding IsNamed}"/>
-                                            <Border CornerRadius="3" Background="{DynamicResource TextFaint}" IsVisible="{Binding !IsNamed}"/>
-                                        </Panel>
-                                        <TextBlock Grid.Column="2" Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                        <Panel Grid.Column="3" VerticalAlignment="Center">
-                                            <Border CornerRadius="8" Padding="7,1" Background="{Binding SoftBrush}" IsVisible="{Binding IsNamed}">
-                                                <TextBlock Text="{Binding Count}" FontSize="11" FontWeight="SemiBold" Foreground="{Binding Brush}"/>
-                                            </Border>
-                                            <Border CornerRadius="8" Padding="7,1" Background="{DynamicResource Surface2}" IsVisible="{Binding !IsNamed}">
-                                                <TextBlock Text="{Binding Count}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource TextDim}"/>
-                                            </Border>
-                                        </Panel>
-                                        <TextBlock Grid.Column="4" Text="{Binding RunningText}" IsVisible="{Binding HasRunning}" FontSize="11" Margin="8,0,0,0"
-                                                   Foreground="{x:Static vm:StatusBrushes.Online}" VerticalAlignment="Center"/>
-                                        <Border Grid.Column="5" Height="1" Background="{DynamicResource Line}" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                                    </Grid>
-                                </Button>
-                            </DataTemplate>
                             <DataTemplate DataType="vm:SavedRow">
                                 <Grid Height="54" ColumnDefinitions="*,Auto,150" Background="Transparent">
                                     <Grid.ContextMenu>

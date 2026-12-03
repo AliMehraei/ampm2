@@ -164,7 +164,12 @@ public static class SelfTest
                 var r = SavedCategories.Load(file);
                 bool ok = r.Get("api") == "Backend services" && r.Get("worker") == "Backend services" && r.Get("web2") == "Backend services"
                           && r.Get("web") == "" && r.Get("docs") == "" && r.All.Count == 1 && r.IsCollapsed("backend services");
+                r.SetCollapsed("Backend services", true, processes: true);
+                ok &= r.IsCollapsed("Backend services", processes: true) && SavedCategories.Load(file).IsCollapsed("backend services", processes: true);
                 r.RenameCategory("Backend services", "Servers");
+                ok &= SavedCategories.Load(file).IsCollapsed("Servers", processes: true);
+                r.SetCollapsed("Servers", false, processes: true);
+                ok &= r.IsCollapsed("Servers") && !r.IsCollapsed("Servers", processes: true);
                 r.Forget(new[] { "worker" });
                 var r2 = SavedCategories.Load(file);
                 ok &= r2.Get("api") == "Servers" && r2.Get("worker") == "" && r2.IsCollapsed("Servers") && !r2.IsCollapsed("Backend services")

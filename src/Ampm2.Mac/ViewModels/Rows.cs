@@ -103,6 +103,19 @@ public sealed class ProcessRow : ObservableObject
     private bool _busy;
     public bool Busy { get => _busy; set => Set(ref _busy, value); }
 
+    /// <summary>The app's Saved list category (categories are keyed by pm2 name), "" for none.</summary>
+    private string _category = "";
+    public string Category
+    {
+        get => _category;
+        set { if (Set(ref _category, value ?? "")) { Raise(nameof(HasCategory)); Raise(nameof(CategoryBrush)); } }
+    }
+    public bool HasCategory => _category.Length > 0;
+    /// <summary>The thin accent bar left of a row in a named category, shown while the Processes page is grouped.</summary>
+    public IBrush? CategoryBrush => CategoryColors.Brush(_category);
+    private bool _showAccent;
+    public bool ShowAccent { get => _showAccent; set => Set(ref _showAccent, value); }
+
     public void Update(Pm2Process p)
     {
         var old = _p;
@@ -233,6 +246,8 @@ public sealed class SavedGroup : ObservableObject
     public bool IsFirst { get => _isFirst; set => Set(ref _isFirst, value); }
     /// <summary>The category name as stored; "" for the No category group.</summary>
     public string Category { get; }
+    /// <summary>A heading of the Processes page (its collapse state is kept apart from the Saved list's).</summary>
+    public bool ForProcesses { get; init; }
     public bool IsNamed => Category.Length > 0;
     public string Title => IsNamed ? Category : SavedCategories.NoCategory;
 

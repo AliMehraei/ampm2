@@ -23,7 +23,9 @@ public sealed class MainViewModel : ObservableObject
 {
     public MacSettings Settings { get; }
     private readonly List<ProcessRow> _all = new();
-    public ObservableCollection<ProcessRow> Items { get; } = new();          // filtered + sorted view
+    public ObservableCollection<ProcessRow> Items { get; } = new();          // filtered + sorted view: the apps on screen (not in a collapsed group)
+    /// <summary>What the Processes list shows: <see cref="Items"/>, with a category heading before each group while grouped.</summary>
+    public ObservableCollection<object> ShownProcesses { get; } = new();
     public ObservableCollection<SavedRow> SavedItems { get; } = new();
     public ObservableCollection<LogLine> Logs { get; } = new();
     public ObservableCollection<Toast> Toasts { get; } = new();
@@ -330,6 +332,7 @@ public sealed class MainViewModel : ObservableObject
         if (row == null) return;
         ViewMode = "processes";
         if (!Items.Contains(row)) { SearchText = ""; StatusFilter = "all"; }
+        if (!Items.Contains(row)) { _cats.SetCollapsed(row.Category, false, processes: true); ApplyView(); }   // in a collapsed group
         Selected = row;
         DetailTab = "logs";
         RaiseSegments();
@@ -338,10 +341,12 @@ public sealed class MainViewModel : ObservableObject
     /// <summary>Rebuilds the visible collection from the filter/sort, moving rows instead of recreating them.</summary>
     private void ApplyView()
     {
+        foreach (var r in _all) r.Category = _cats.Get(r.Name);
         IEnumerable<ProcessRow> q = _all;
         if (_statusFilter != "all") q = q.Where(i => string.Equals(i.StatusKey, _statusFilter, StringComparison.OrdinalIgnoreCase));
         if (_search.Length > 0)
-            q = q.Where(i => i.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) || i.IdText == _search || i.Script.Contains(_search, StringComparison.OrdinalIgnoreCase));
+            q = q.Where(i => i.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) || i.IdText == _search || i.Script.Contains(_search, StringComparison.OrdinalIgnoreCase)
+                             || i.Category.Contains(_search, StringComparison.OrdinalIgnoreCase));
         Func<ProcessRow, IComparable> key = _sortKey switch
         {
             "name" => i => i.Name.ToLowerInvariant(),
@@ -352,13 +357,84 @@ public sealed class MainViewModel : ObservableObject
             "uptime" => i => i.IsOnline ? -i.P.UptimeSince : long.MinValue,
             _ => i => i.Id,
         };
-        var wanted = (_sortDesc ? q.OrderByDescending(key).ThenBy(i => i.Id) : q.OrderBy(key).ThenBy(i => i.Id)).ToList();
-        for (int i = Items.Count - 1; i >= 0; i--) if (!wanted.Contains(Items[i])) Items.RemoveAt(i);
+        var sorted = (_sortDesc ? q.OrderByDescending(key).ThenBy(i => i.Id) : q.OrderBy(key).ThenBy(i => i.Id)).ToList();
+
+        // grouped by category (Settings: the Categories toggle) when some process has one; otherwise exactly as before
+        bool grouped = IsProcessesGrouped;
+        foreach (var r in _all) r.ShowAccent = grouped;
+        var shown = new List<object>();
+        var visible = new List<ProcessRow>();
+        if (!grouped) { visible = sorted; shown.AddRange(sorted); }
+        else
+            foreach (var g in sorted.GroupBy(r => r.Category, StringComparer.OrdinalIgnoreCase).OrderBy(g => g.Key, GroupOrder))
+            {
+                if (!_procGroups.TryGetValue(g.Key, out var head) || !head.Category.Equals(g.Key, StringComparison.Ordinal))
+                    _procGroups[g.Key] = head = new SavedGroup(g.Key) { ForProcesses = true };
+                head.Count = g.Count();   // processes the search and filter leave visible
+                head.Running = g.Count(r => r.IsOnline);
+                head.IsCollapsed = _cats.IsCollapsed(g.Key, processes: true);
+                head.IsFirst = shown.Count == 0;
+                shown.Add(head);
+                if (head.IsCollapsed) continue;
+                shown.AddRange(g);   // the sort above applies inside each group
+                visible.AddRange(g);
+            }
+        Sync(Items, visible);
+        Sync(ShownProcesses, shown);
+        // a hidden process (filter, search or a collapsed group) does not stay selected: the actions act on the selection
+        if (_selected != null && !visible.Contains(_selected)) Selected = null;
+    }
+
+    private static void Sync<T>(ObservableCollection<T> target, List<T> wanted)
+    {
+        var keep = new HashSet<T>(wanted);
+        for (int i = target.Count - 1; i >= 0; i--) if (!keep.Contains(target[i])) target.RemoveAt(i);
         for (int i = 0; i < wanted.Count; i++)
         {
-            int cur = Items.IndexOf(wanted[i]);
-            if (cur < 0) Items.Insert(i, wanted[i]);
-            else if (cur != i) Items.Move(cur, i);
+            int cur = target.IndexOf(wanted[i]);
+            if (cur < 0) target.Insert(i, wanted[i]);
+            else if (cur != i) target.Move(cur, i);
+        }
+    }
+
+    private readonly Dictionary<string, SavedGroup> _procGroups = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>The Categories toggle of the Processes page is shown once any app has a category.</summary>
+    public bool HasAnyCategory => _cats.Any;
+    public bool IsProcessesGrouped => Settings.ShowProcessCategories && _cats.Any && _all.Any(r => r.HasCategory);
+
+    /// <summary>Processes toolbar ▸ Categories: group the list by the Saved list's categories.</summary>
+    public bool ShowProcessCategories
+    {
+        get => Settings.ShowProcessCategories;
+        set
+        {
+            if (Settings.ShowProcessCategories == value) return;
+            Settings.ShowProcessCategories = value;
+            Settings.Save();
+            Raise();
+            ApplyView();
+        }
+    }
+
+    /// <summary>The Processes list's SelectedItem; a heading is skipped like in the Saved list.</summary>
+    public object? ProcessListSelection
+    {
+        get => _selected;
+        set
+        {
+            if (value is ProcessRow r) { Selected = r; return; }
+            if (value is SavedGroup g)
+            {
+                int gi = ShownProcesses.IndexOf(g), cur = _selected == null ? -1 : ShownProcesses.IndexOf(_selected);
+                var next = gi < 0 ? null
+                    : gi > cur ? ShownProcesses.Skip(gi + 1).OfType<ProcessRow>().FirstOrDefault()
+                    : ShownProcesses.Take(gi).OfType<ProcessRow>().LastOrDefault();
+                if (next != null) Selected = next;
+                Dispatcher.UIThread.Post(() => Raise(nameof(ProcessListSelection)));
+                return;
+            }
+            Selected = null;
         }
     }
 
@@ -384,9 +460,13 @@ public sealed class MainViewModel : ObservableObject
     }
 
     private int _online, _stopped, _errored;
-    public int OnlineCount { get => _online; private set => Set(ref _online, value); }
-    public int StoppedCount { get => _stopped; private set => Set(ref _stopped, value); }
-    public int ErroredCount { get => _errored; private set => Set(ref _errored, value); }
+    public int OnlineCount { get => _online; private set { if (Set(ref _online, value)) Raise(nameof(NoOnline)); } }
+    public int StoppedCount { get => _stopped; private set { if (Set(ref _stopped, value)) Raise(nameof(NoStopped)); } }
+    public int ErroredCount { get => _errored; private set { if (Set(ref _errored, value)) Raise(nameof(NoErrored)); } }
+    /// <summary>A header segment with a count of 0 is drawn faded, without its colour.</summary>
+    public bool NoOnline => _online == 0;
+    public bool NoStopped => _stopped == 0;
+    public bool NoErrored => _errored == 0;
     public int TotalCount => _all.Count;
     private string _totalCpu = "—", _totalMem = "—";
     public string TotalCpuText { get => _totalCpu; private set => Set(ref _totalCpu, value); }
@@ -452,7 +532,7 @@ public sealed class MainViewModel : ObservableObject
         set
         {
             if (!Set(ref _selected, value)) return;
-            Raise(nameof(ShowProcessDetail)); Raise(nameof(ShowNoSelection));
+            Raise(nameof(ShowProcessDetail)); Raise(nameof(ShowNoSelection)); Raise(nameof(ProcessListSelection));
             value?.BuildSparklines(360, 56);
             if (LogsVisible) SwitchLogTarget();
             Command.Requery();
@@ -1020,8 +1100,8 @@ public sealed class MainViewModel : ObservableObject
     private void ToggleGroup(SavedGroup? g)
     {
         if (g == null) return;
-        _cats.SetCollapsed(g.Category, !g.IsCollapsed);
-        ApplySavedView();
+        _cats.SetCollapsed(g.Category, !g.IsCollapsed, processes: g.ForProcesses);
+        if (g.ForProcesses) ApplyView(); else ApplySavedView();
     }
 
     private async Task RenameCategoryAsync(SavedGroup? g)
@@ -1057,8 +1137,9 @@ public sealed class MainViewModel : ObservableObject
     private void RefreshCategories()
     {
         foreach (var s in SavedItems) s.Category = _cats.Get(s.Name);
-        Raise(nameof(CategorySuggestions)); Raise(nameof(SelectedCategoryText)); Raise(nameof(IsSavedGrouped));
+        Raise(nameof(CategorySuggestions)); Raise(nameof(SelectedCategoryText)); Raise(nameof(IsSavedGrouped)); Raise(nameof(HasAnyCategory));
         ApplySavedView();
+        ApplyView();   // the Processes page shows the same categories
     }
 
     private async Task StartSavedAsync(List<SavedRow> apps)

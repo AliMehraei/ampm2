@@ -104,6 +104,7 @@ public sealed partial class MainViewModel : ObservableObject
         OpenSettingsCommand = new RelayCommand(() => SettingsOpen = true);
         CloseSettingsCommand = new RelayCommand(() => { SettingsOpen = false; Settings.Save(); });
         InitSaved();
+        ApplyProcessGrouping();
         OpenAboutCommand = new RelayCommand(() => { SettingsOpen = false; AboutOpen = true; App.EnsureMainWindowVisible(); _ = Update.CheckAsync(quiet: true); });
         CheckUpdateCommand = new AsyncCommand(() => Update.CheckAsync());
         InstallUpdateCommand = new AsyncCommand(() => Update.InstallAsync(App.ExitApp));
@@ -338,7 +339,7 @@ public sealed partial class MainViewModel : ObservableObject
         {
             seen.Add(p.Id);
             if (byId.TryGetValue(p.Id, out var item)) item.Update(p);
-            else Items.Add(new ProcessItem(p));
+            else Items.Add(new ProcessItem(p) { Category = _categories.Get(p.Name) });
         }
         for (int i = Items.Count - 1; i >= 0; i--)
             if (!seen.Contains(Items[i].Id))
@@ -417,7 +418,64 @@ public sealed partial class MainViewModel : ObservableObject
         if (_statusFilter != "all" && !string.Equals(i.StatusKey, _statusFilter, StringComparison.OrdinalIgnoreCase)) return false;
         if (_search.Length == 0) return true;
         return i.Name.Contains(_search, StringComparison.OrdinalIgnoreCase) || i.IdText == _search ||
-               i.P.Script.Contains(_search, StringComparison.OrdinalIgnoreCase) || i.Namespace.Contains(_search, StringComparison.OrdinalIgnoreCase);
+               i.P.Script.Contains(_search, StringComparison.OrdinalIgnoreCase) || i.Namespace.Contains(_search, StringComparison.OrdinalIgnoreCase) ||
+               (i.Category.Length > 0 && i.Category.Contains(_search, StringComparison.OrdinalIgnoreCase));
+    }
+
+    // ---------------- categories on the Processes page ----------------
+
+    /// <summary>Some app has a category: the Processes page offers the Categories toggle.</summary>
+    public bool HasCategories => _categories.Any;
+
+    /// <summary>The Processes list shows category headings now.</summary>
+    public bool ProcessesGrouped => Settings.ShowProcessCategories && _categories.Any;
+
+    /// <summary>The Categories toggle of the Processes page (remembered).</summary>
+    public bool ShowProcessCategories
+    {
+        get => Settings.ShowProcessCategories;
+        set
+        {
+            if (Settings.ShowProcessCategories == value) return;
+            Settings.ShowProcessCategories = value;
+            Settings.Save();
+            Raise();
+            ApplyProcessGrouping();
+        }
+    }
+
+    /// <summary>Gives every row its category and turns the headings on or off.</summary>
+    private void ApplyProcessGrouping()
+    {
+        foreach (var i in Items) i.Category = _categories.Get(i.Name);
+        if (View == null) return;
+        bool grouped = ProcessesGrouped;
+        if (grouped != View.GroupDescriptions.Count > 0)
+        {
+            View.GroupDescriptions.Clear();
+            if (grouped) View.GroupDescriptions.Add(new PropertyGroupDescription(nameof(ProcessItem.GroupName)));
+            if (grouped) DeselectCollapsedProcesses();
+        }
+        View.Refresh();
+        Raise(nameof(HasCategories)); Raise(nameof(ProcessesGrouped));
+    }
+
+    public bool IsProcessGroupCollapsed(string group) => _categories.IsCollapsed(group, processes: true);
+
+    public void SetProcessGroupCollapsed(string group, bool collapsed)
+    {
+        _categories.SetCollapsed(group, collapsed, processes: true);
+        if (collapsed) DeselectCollapsedProcesses();
+    }
+
+    /// <summary>Rows of a collapsed heading are never selected, so bulk actions only touch what you can see.</summary>
+    private void DeselectCollapsedProcesses()
+    {
+        bool changed = false;
+        foreach (var i in Items.Where(i => IsProcessGroupCollapsed(i.GroupName)))
+            if (i.IsSelected) { i.IsSelected = false; changed = true; }
+        if (_selected != null && ProcessesGrouped && IsProcessGroupCollapsed(_selected.GroupName)) Selected = null;
+        if (changed) UpdateSelectionCount();
     }
 
     private string _sortKey = "id";
@@ -440,6 +498,12 @@ public sealed partial class MainViewModel : ObservableObject
         public int Compare(object? x, object? y)
         {
             var a = (ProcessItem)x!; var b = (ProcessItem)y!;
+            if (_vm.ProcessesGrouped)
+            {
+                // headings in their own order (A–Z, No category last) whatever the column sort
+                int g = SavedCategories.CompareGroups(a.Category, b.Category);
+                if (g != 0) return g;
+            }
             int r = _vm._sortKey switch
             {
                 "name" => string.Compare(a.Name, b.Name, StringComparison.OrdinalIgnoreCase),

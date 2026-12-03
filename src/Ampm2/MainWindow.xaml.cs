@@ -154,7 +154,14 @@ public partial class MainWindow : Window
         if (sender is RadioButton { Tag: string t } && _vm != null) _vm.SavedSort = t;
     }
 
-    private void ProcessList_SelectionChanged(object sender, SelectionChangedEventArgs e) => _vm.UpdateSelectionCount();
+    private void ProcessList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        // Ctrl+A / Shift+click must not pick up rows of a collapsed category: bulk actions act on the selection
+        if (_vm.ProcessesGrouped)
+            foreach (var hidden in e.AddedItems.OfType<ProcessItem>().Where(p => _vm.IsProcessGroupCollapsed(p.GroupName)).ToList())
+                ProcessList.SelectedItems.Remove(hidden);
+        _vm.UpdateSelectionCount();
+    }
 
     private void View_Checked(object sender, RoutedEventArgs e)
     {
@@ -277,16 +284,28 @@ public partial class MainWindow : Window
         cm.IsOpen = true;
     }
 
+    /// <summary>The category headings are shared: this one belongs to the Processes list (else the Saved list).</summary>
+    private bool InProcessList(DependencyObject d)
+    {
+        for (var p = d; p != null; p = System.Windows.Media.VisualTreeHelper.GetParent(p))
+            if (p is ListBox lb) return ReferenceEquals(lb, ProcessList);
+        return false;
+    }
+
     private static string GroupNameOf(object? dataContext) => (dataContext as CollectionViewGroup)?.Name?.ToString() ?? "";
 
     private void CategoryHeader_Loaded(object sender, RoutedEventArgs e)
     {
-        if (sender is ToggleButton t) t.IsChecked = !_vm.IsCategoryCollapsed(GroupNameOf(t.DataContext));
+        if (sender is not ToggleButton t) return;
+        var g = GroupNameOf(t.DataContext);
+        t.IsChecked = !(InProcessList(t) ? _vm.IsProcessGroupCollapsed(g) : _vm.IsCategoryCollapsed(g));
     }
 
     private void CategoryHeader_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is ToggleButton t) _vm.SetCategoryCollapsed(GroupNameOf(t.DataContext), t.IsChecked != true);
+        if (sender is not ToggleButton t) return;
+        if (InProcessList(t)) _vm.SetProcessGroupCollapsed(GroupNameOf(t.DataContext), t.IsChecked != true);
+        else _vm.SetCategoryCollapsed(GroupNameOf(t.DataContext), t.IsChecked != true);
     }
 
     /// <summary>The No category heading has nothing to rename or remove.</summary>

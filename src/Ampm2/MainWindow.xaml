@@ -100,14 +100,84 @@
             <Setter Property="Padding" Value="0,1,0,0"/>
         </Style>
 
-        <Style x:Key="StatChip" TargetType="Border">
+        <!-- header summary: one rounded bar, a tinted segment per status (faded at 0), then CPU and RAM -->
+        <Style x:Key="StatBar" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource Surface}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="10,5"/>
-            <Setter Property="Margin" Value="0,0,6,0"/>
+            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="Padding" Value="4"/>
         </Style>
+        <Style x:Key="StatSeg" TargetType="Border">
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="10,4,11,5"/>
+            <Setter Property="Margin" Value="0,0,3,0"/>
+        </Style>
+
+        <!-- category headings of the Saved list and the Processes page: click to collapse, right-click to rename or remove -->
+        <GroupStyle x:Key="CategoryGroups">
+            <GroupStyle.ContainerStyle>
+                <Style TargetType="GroupItem">
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="GroupItem">
+                                <StackPanel>
+                                    <ToggleButton x:Name="GroupHeader" Loaded="CategoryHeader_Loaded" Click="CategoryHeader_Click" Cursor="Hand"
+                                                  Margin="0,10,0,4" ToolTip="Click to collapse or expand · right-click to rename"
+                                                  AutomationProperties.Name="{Binding Name}">
+                                        <ToggleButton.Template>
+                                            <ControlTemplate TargetType="ToggleButton">
+                                                <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="8,0" Height="34">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="Auto"/>
+                                                            <ColumnDefinition Width="*"/>
+                                                        </Grid.ColumnDefinitions>
+                                                        <TextBlock x:Name="chev" Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="9" Width="12"
+                                                                   Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                            <TextBlock.RenderTransform><RotateTransform Angle="0"/></TextBlock.RenderTransform>
+                                                        </TextBlock>
+                                                        <Border Grid.Column="1" Width="10" Height="10" CornerRadius="3" Margin="8,0,9,0" VerticalAlignment="Center"
+                                                                Background="{Binding Name, Converter={StaticResource CategoryBrush}, ConverterParameter=solid}"/>
+                                                        <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"
+                                                                   TextTrimming="CharacterEllipsis" MaxWidth="320"/>
+                                                        <Border Grid.Column="3" CornerRadius="8" Padding="7,1" Margin="9,0,0,0" VerticalAlignment="Center"
+                                                                Background="{Binding Name, Converter={StaticResource CategoryBrush}, ConverterParameter=soft}">
+                                                            <TextBlock Text="{Binding ItemCount}" FontSize="11" FontWeight="SemiBold"
+                                                                       Foreground="{Binding Name, Converter={StaticResource CategoryBrush}, ConverterParameter=text}"/>
+                                                        </Border>
+                                                        <TextBlock x:Name="running" Grid.Column="4" Text="{Binding Items, Converter={StaticResource GroupRunning}}" FontSize="11"
+                                                                   Foreground="{DynamicResource Online}" Margin="9,0,0,0" VerticalAlignment="Center"/>
+                                                        <Border Grid.Column="5" Height="1" Margin="12,0,2,0" VerticalAlignment="Center" Background="{DynamicResource BorderBrush}"/>
+                                                    </Grid>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                                                    <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
+                                                    <Trigger Property="IsChecked" Value="False"><Setter TargetName="chev" Property="RenderTransform"><Setter.Value><RotateTransform Angle="-90"/></Setter.Value></Setter></Trigger>
+                                                    <Trigger SourceName="running" Property="Text" Value=""><Setter TargetName="running" Property="Visibility" Value="Collapsed"/></Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ToggleButton.Template>
+                                        <ToggleButton.ContextMenu>
+                                            <ContextMenu Opened="CategoryHeaderMenu_Opened">
+                                                <MenuItem Header="Rename category…" Tag="&#xE8AC;" Click="RenameCategory_Click"/>
+                                                <MenuItem Header="Remove category" Tag="&#xE894;" ToolTip="Moves its apps to No category. The apps stay in the Saved list." Click="RemoveCategory_Click"/>
+                                            </ContextMenu>
+                                        </ToggleButton.ContextMenu>
+                                    </ToggleButton>
+                                    <ItemsPresenter Visibility="{Binding IsChecked, ElementName=GroupHeader, Converter={StaticResource BoolVis}}"/>
+                                </StackPanel>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </GroupStyle.ContainerStyle>
+        </GroupStyle>
     </Window.Resources>
 
     <Grid>
@@ -157,38 +227,73 @@
             <!-- summary -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center"
                         Visibility="{Binding IsConnected, Converter={StaticResource BoolVis}}">
-                <Border Style="{StaticResource StatChip}">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="7" Height="7" Fill="{DynamicResource Online}" Margin="0,1,7,0"/>
-                        <TextBlock Text="{Binding OnlineCount}" FontWeight="SemiBold"/>
-                        <TextBlock Text=" online" Foreground="{DynamicResource TextDim}"/>
+                <Border Style="{StaticResource StatBar}">
+                  <StackPanel Orientation="Horizontal">
+                    <Border ToolTip="Processes running">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource StatSeg}">
+                                <Setter Property="Background" Value="{DynamicResource OnlineSoft}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding OnlineCount}" Value="0">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="Opacity" Value="0.5"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource Online}" Margin="0,1,7,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding OnlineCount}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource Online}" VerticalAlignment="Center"/>
+                            <TextBlock Text="online" FontSize="12" Foreground="{DynamicResource TextDim}" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <Border ToolTip="Processes stopped">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource StatSeg}">
+                                <Setter Property="Background" Value="{DynamicResource StoppedSoft}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding StoppedCount}" Value="0">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="Opacity" Value="0.5"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource Stopped}" Margin="0,1,7,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding StoppedCount}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource Stopped}" VerticalAlignment="Center"/>
+                            <TextBlock Text="stopped" FontSize="12" Foreground="{DynamicResource TextDim}" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <Border ToolTip="Processes errored">
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource StatSeg}">
+                                <Setter Property="Background" Value="{DynamicResource ErroredSoft}"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ErroredCount}" Value="0">
+                                        <Setter Property="Background" Value="Transparent"/>
+                                        <Setter Property="Opacity" Value="0.5"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="7" Height="7" Fill="{DynamicResource Errored}" Margin="0,1,7,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding ErroredCount}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource Errored}" VerticalAlignment="Center"/>
+                            <TextBlock Text="errored" FontSize="12" Foreground="{DynamicResource TextDim}" Margin="5,0,0,0" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <Border Width="1" Margin="8,5" Background="{DynamicResource BorderBrush}"/>
+                    <StackPanel Orientation="Horizontal" Margin="6,0,0,0" VerticalAlignment="Center" ToolTip="Total CPU of all online process trees (100% = one core)">
+                        <TextBlock Text="CPU" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center" Margin="0,1,6,0"/>
+                        <TextBlock Text="{Binding TotalCpuText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
-                </Border>
-                <Border Style="{StaticResource StatChip}">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="7" Height="7" Fill="{DynamicResource Stopped}" Margin="0,1,7,0"/>
-                        <TextBlock Text="{Binding StoppedCount}" FontWeight="SemiBold"/>
-                        <TextBlock Text=" stopped" Foreground="{DynamicResource TextDim}"/>
+                    <Border Width="1" Margin="12,7" Background="{DynamicResource BorderBrush}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="Total working set of all online process trees">
+                        <TextBlock Text="RAM" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center" Margin="0,1,6,0"/>
+                        <TextBlock Text="{Binding TotalMemText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
-                </Border>
-                <Border Style="{StaticResource StatChip}">
-                    <StackPanel Orientation="Horizontal">
-                        <Ellipse Width="7" Height="7" Fill="{DynamicResource Errored}" Margin="0,1,7,0"/>
-                        <TextBlock Text="{Binding ErroredCount}" FontWeight="SemiBold"/>
-                        <TextBlock Text=" errored" Foreground="{DynamicResource TextDim}"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource StatChip}" ToolTip="Total CPU of all online process trees (100% = one core)">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="CPU " Foreground="{DynamicResource TextDim}"/>
-                        <TextBlock Text="{Binding TotalCpuText}" FontWeight="SemiBold"/>
-                    </StackPanel>
-                </Border>
-                <Border Style="{StaticResource StatChip}" ToolTip="Total working set of all online process trees">
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="RAM " Foreground="{DynamicResource TextDim}"/>
-                        <TextBlock Text="{Binding TotalMemText}" FontWeight="SemiBold"/>
-                    </StackPanel>
+                  </StackPanel>
                 </Border>
             </StackPanel>
 
@@ -326,7 +431,7 @@
 
                         <!-- processes: search + filters -->
                         <Grid IsEnabled="{Binding ShowList}" Visibility="{Binding IsProcessView, Converter={StaticResource BoolVis}}">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="320"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" MaxWidth="320" MinWidth="140"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                         <Grid>
                             <TextBox x:Name="SearchBox" Style="{StaticResource ClearableField}" Padding="30,6,28,6" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}"/>
                             <TextBlock Style="{StaticResource Glyph}" Text="&#xE721;" Margin="11,0,0,0" Foreground="{DynamicResource TextFaint}" IsHitTestVisible="False"/>
@@ -341,7 +446,8 @@
                                 </TextBlock.Style>
                             </TextBlock>
                         </Grid>
-                        <Border Grid.Column="1" Background="{DynamicResource Surface2}" CornerRadius="8" Padding="3" Margin="12,0,0,0" HorizontalAlignment="Left">
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="12,0,0,0">
+                        <Border Background="{DynamicResource Surface2}" CornerRadius="8" Padding="3">
                             <StackPanel Orientation="Horizontal">
                                 <RadioButton Style="{StaticResource Segment}" GroupName="flt" Tag="all" Checked="Filter_Checked" IsChecked="True">
                                     <TextBlock><Run Text="All "/><Run Text="{Binding TotalCount, Mode=OneWay}" Foreground="{DynamicResource TextFaint}"/></TextBlock>
@@ -351,6 +457,18 @@
                                 <RadioButton Style="{StaticResource Segment}" GroupName="flt" Tag="errored" Checked="Filter_Checked" Content="Errored"/>
                             </StackPanel>
                         </Border>
+                        <Border Background="{DynamicResource Surface2}" CornerRadius="8" Padding="3" Margin="8,0,0,0"
+                                Visibility="{Binding HasCategories, Converter={StaticResource BoolVis}}">
+                            <ToggleButton Style="{StaticResource SegmentToggle}" IsChecked="{Binding ShowProcessCategories}"
+                                          AutomationProperties.Name="Categories"
+                                          ToolTip="Group the processes under the Saved list's categories">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Style="{StaticResource Glyph}" Text="&#xE8EC;" FontSize="11" Margin="0,0,6,0" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}"/>
+                                    <TextBlock Text="Categories"/>
+                                </StackPanel>
+                            </ToggleButton>
+                        </Border>
+                        </StackPanel>
                         </Grid>
 
                         <!-- saved list: search + filters (same look as the Processes view) -->
@@ -450,6 +568,8 @@
                              VirtualizingPanel.IsVirtualizing="False" Padding="0,0,0,8"
                              Visibility="{Binding ShowList, Converter={StaticResource BoolVis}}"
                              SelectionChanged="ProcessList_SelectionChanged" KeyDown="ProcessList_KeyDown" MouseDoubleClick="ProcessList_MouseDoubleClick">
+                        <!-- the Saved list's categories, while Categories is on -->
+                        <ListBox.GroupStyle><StaticResource ResourceKey="CategoryGroups"/></ListBox.GroupStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type ui:ProcessItem}">
                                 <Grid Height="50" Background="Transparent">
@@ -588,71 +708,7 @@
                             <Style TargetType="ListBoxItem" BasedOn="{StaticResource RowItem}"/>
                         </ListBox.ItemContainerStyle>
                         <!-- categories: one collapsible heading per group (only while some app has a category) -->
-                        <ListBox.GroupStyle>
-                            <GroupStyle>
-                                <GroupStyle.ContainerStyle>
-                                    <Style TargetType="GroupItem">
-                                        <Setter Property="Template">
-                                            <Setter.Value>
-                                                <ControlTemplate TargetType="GroupItem">
-                                                    <StackPanel>
-                                                        <ToggleButton x:Name="GroupHeader" Loaded="CategoryHeader_Loaded" Click="CategoryHeader_Click" Cursor="Hand"
-                                                                      Margin="0,10,0,4" ToolTip="Click to collapse or expand · right-click to rename"
-                                                                      AutomationProperties.Name="{Binding Name}">
-                                                            <ToggleButton.Template>
-                                                                <ControlTemplate TargetType="ToggleButton">
-                                                                    <Border x:Name="b" Background="Transparent" CornerRadius="8" Padding="8,0" Height="34">
-                                                                        <Grid>
-                                                                            <Grid.ColumnDefinitions>
-                                                                                <ColumnDefinition Width="Auto"/>
-                                                                                <ColumnDefinition Width="Auto"/>
-                                                                                <ColumnDefinition Width="Auto"/>
-                                                                                <ColumnDefinition Width="Auto"/>
-                                                                                <ColumnDefinition Width="Auto"/>
-                                                                                <ColumnDefinition Width="*"/>
-                                                                            </Grid.ColumnDefinitions>
-                                                                            <TextBlock x:Name="chev" Style="{StaticResource Glyph}" Text="&#xE70D;" FontSize="9" Width="12"
-                                                                                       Foreground="{DynamicResource TextDim}" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
-                                                                                <TextBlock.RenderTransform><RotateTransform Angle="0"/></TextBlock.RenderTransform>
-                                                                            </TextBlock>
-                                                                            <Border Grid.Column="1" Width="10" Height="10" CornerRadius="3" Margin="8,0,9,0" VerticalAlignment="Center"
-                                                                                    Background="{Binding Name, Converter={StaticResource CategoryBrush}, ConverterParameter=solid}"/>
-                                                                            <TextBlock Grid.Column="2" Text="{Binding Name}" FontWeight="SemiBold" FontSize="13" VerticalAlignment="Center"
-                                                                                       TextTrimming="CharacterEllipsis" MaxWidth="320"/>
-                                                                            <Border Grid.Column="3" CornerRadius="8" Padding="7,1" Margin="9,0,0,0" VerticalAlignment="Center"
-                                                                                    Background="{Binding Name, Converter={StaticResource CategoryBrush}, ConverterParameter=soft}">
-                                                                                <TextBlock Text="{Binding ItemCount}" FontSize="11" FontWeight="SemiBold"
-                                                                                           Foreground="{Binding Name, Converter={StaticResource CategoryBrush}, ConverterParameter=text}"/>
-                                                                            </Border>
-                                                                            <TextBlock x:Name="running" Grid.Column="4" Text="{Binding Items, Converter={StaticResource GroupRunning}}" FontSize="11"
-                                                                                       Foreground="{DynamicResource Online}" Margin="9,0,0,0" VerticalAlignment="Center"/>
-                                                                            <Border Grid.Column="5" Height="1" Margin="12,0,2,0" VerticalAlignment="Center" Background="{DynamicResource BorderBrush}"/>
-                                                                        </Grid>
-                                                                    </Border>
-                                                                    <ControlTemplate.Triggers>
-                                                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
-                                                                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="b" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
-                                                                        <Trigger Property="IsChecked" Value="False"><Setter TargetName="chev" Property="RenderTransform"><Setter.Value><RotateTransform Angle="-90"/></Setter.Value></Setter></Trigger>
-                                                                        <Trigger SourceName="running" Property="Text" Value=""><Setter TargetName="running" Property="Visibility" Value="Collapsed"/></Trigger>
-                                                                    </ControlTemplate.Triggers>
-                                                                </ControlTemplate>
-                                                            </ToggleButton.Template>
-                                                            <ToggleButton.ContextMenu>
-                                                                <ContextMenu Opened="CategoryHeaderMenu_Opened">
-                                                                    <MenuItem Header="Rename category…" Tag="&#xE8AC;" Click="RenameCategory_Click"/>
-                                                                    <MenuItem Header="Remove category" Tag="&#xE894;" ToolTip="Moves its apps to No category. The apps stay in the Saved list." Click="RemoveCategory_Click"/>
-                                                                </ContextMenu>
-                                                            </ToggleButton.ContextMenu>
-                                                        </ToggleButton>
-                                                        <ItemsPresenter Visibility="{Binding IsChecked, ElementName=GroupHeader, Converter={StaticResource BoolVis}}"/>
-                                                    </StackPanel>
-                                                </ControlTemplate>
-                                            </Setter.Value>
-                                        </Setter>
-                                    </Style>
-                                </GroupStyle.ContainerStyle>
-                            </GroupStyle>
-                        </ListBox.GroupStyle>
+                        <ListBox.GroupStyle><StaticResource ResourceKey="CategoryGroups"/></ListBox.GroupStyle>
                         <ListBox.ItemTemplate>
                             <DataTemplate DataType="{x:Type ui:SavedApp}">
                                 <Grid Height="50" Background="Transparent">
