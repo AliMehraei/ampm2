@@ -235,13 +235,30 @@ public partial class MainWindow : Window
             mi.Click += (_, _) => _vm.SetCategory(apps, name);
             menu.Items.Add(mi);
         }
-        var none = new MenuItem { Header = SavedCategories.NoCategory, IsChecked = only == "" };
-        none.Click += (_, _) => _vm.SetCategory(apps, "");
-        menu.Items.Add(none);
-        menu.Items.Add(new Separator());
+        if (menu.Items.Count > 0) menu.Items.Add(new Separator());
         var add = new MenuItem { Header = "New category…", Tag = "" };
         add.Click += async (_, _) => await _vm.NewCategoryAsync(apps);
         menu.Items.Add(add);
+        // the actions on the apps' own category, when they share a named one
+        if (!string.IsNullOrEmpty(only))
+        {
+            var cat = only;
+            var rename = new MenuItem { Header = $"Rename '{cat}'…", Tag = "" };
+            rename.Click += async (_, _) => await _vm.RenameCategoryAsync(cat);
+            menu.Items.Add(rename);
+            var leave = new MenuItem { Header = apps.Count == 1 ? $"Remove from '{cat}'" : $"Remove {apps.Count} apps from '{cat}'", Tag = "" };
+            leave.Click += (_, _) => _vm.SetCategory(apps, "");
+            menu.Items.Add(leave);
+            var delete = new MenuItem { Header = $"Delete category '{cat}'", Tag = "", ToolTip = "Takes every app out of this category. The apps stay in the Saved list." };
+            delete.Click += (_, _) => _vm.RemoveCategory(cat);
+            menu.Items.Add(delete);
+        }
+        else if (current.Any(c => c.Length > 0))
+        {
+            var leave = new MenuItem { Header = "Remove from their categories", Tag = "" };
+            leave.Click += (_, _) => _vm.SetCategory(apps, "");
+            menu.Items.Add(leave);
+        }
     }
 
     /// <summary>Row context menu ▸ Category: acts on the row, or on the whole selection when the row is part of it.</summary>

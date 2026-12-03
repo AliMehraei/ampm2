@@ -166,12 +166,12 @@ pm2 keeps its list in dump.pm2, but that file is easy to lose: pm2 does not star
 
 Group saved apps under headings such as Backend, Frontend or Tools. As soon as one app has a category, the list shows a heading for each category, A–Z, with No category last. Each heading shows how many apps it holds that match the search and filter.
 
-- **Set a category** *(Windows)*: Right-click a saved app ▸ Category, or use the Category button in its details pane. Pick an existing category, No category, or New category… to type a new name. When several apps are selected, the choice applies to all of them; the bar at the bottom also has a Category… button.
-- **Set a category** *(macOS)*: Right-click a saved app ▸ Category and pick an existing category, No category, or New category… to type a new name. Or type in the Category box of its details pane (it suggests the existing ones); it is saved when you press Return or leave the box.
+- **Set a category** *(Windows)*: Right-click a saved app ▸ Category, or use the Category button in its details pane. Pick an existing category (the current one is checked) or New category… to type a new name. The same menu renames the app's category (Rename…), takes the app out of it (Remove from…) or deletes the whole category (Delete category: every app in it moves to No category). When several apps are selected, the choice applies to all of them; the bar at the bottom also has a Category… button.
+- **Set a category** *(macOS)*: Right-click a saved app ▸ Category and pick an existing category (the current one is checked) or New category… to type a new name. The same menu renames the app's category (Rename…), takes the app out of it (Remove from…) or deletes the whole category (Delete category: every app in it moves to No category). Or type in the Category box of its details pane (it suggests the existing ones); it is saved when you press Return or leave the box.
 - **Collapse a group** *(Windows)*: Click its heading. ampm2 remembers which groups are collapsed. Apps in a collapsed group are never selected, so bulk actions only touch what you can see.
 - **Collapse a group** *(macOS)*: Click its heading. ampm2 remembers which groups are collapsed. The arrow keys skip the headings and the apps of collapsed groups.
 - **Headings**: Each category has its own colour: the square on its heading and a thin bar beside its apps. A heading also shows how many apps it holds and, while some of them run in pm2, how many are running.
-- **Rename or remove a category**: Right-click its heading. Renaming to the name of another category merges the two. Remove category moves its apps to No category; the apps stay in the Saved list.
+- **Rename or remove a category**: Right-click its heading, or use the Category menu of one of its apps. Renaming to the name of another category merges the two. Removing or deleting a category moves its apps to No category; the apps stay in the Saved list.
 
 > Search also matches the category name. Categories are kept in categories.json next to the Saved list, so exports stay plain ecosystem files that pm2 can start as they are.
 

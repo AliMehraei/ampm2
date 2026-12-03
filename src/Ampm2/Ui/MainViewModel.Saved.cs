@@ -196,7 +196,9 @@ public sealed partial class MainViewModel
     {
         bool wasGrouped = SavedGrouped;
         var apps = SavedItems.Where(s => s.Category.Equals(category, StringComparison.OrdinalIgnoreCase)).Select(s => s.Name).ToList();
-        if (_categories.Set(apps, "")) ApplyCategories(wasGrouped);
+        if (!_categories.Set(apps, "")) return;
+        ApplyCategories(wasGrouped);
+        App.Toast("Category deleted", $"{category}: {apps.Count} app{(apps.Count == 1 ? "" : "s")} now have no category.", ToastKind.Success);
     }
 
     private void ApplyCategories(bool wasGrouped)

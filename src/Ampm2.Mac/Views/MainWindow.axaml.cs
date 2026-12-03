@@ -112,12 +112,24 @@ public partial class MainWindow : Window
             sub.Items.Add(mi);
         }
         if (sub.Items.Count > 0) sub.Items.Add(new Separator());
-        var none = new MenuItem { Header = Ampm2.Sys.SavedCategories.NoCategory, ToggleType = MenuItemToggleType.Radio, IsChecked = !row.HasCategory };
-        none.Click += (_, _) => _vm.SetCategory(targets, "");
-        sub.Items.Add(none);
         var add = new MenuItem { Header = "New category…" };
         add.Click += async (_, _) => await _vm.NewCategoryAsync(targets);
         sub.Items.Add(add);
+        // the actions on the row's own category
+        if (row.HasCategory)
+        {
+            var cat = row.Category;
+            var rename = new MenuItem { Header = $"Rename '{cat}'…" };
+            rename.Click += async (_, _) => await _vm.RenameCategoryAsync(cat);
+            sub.Items.Add(rename);
+            var leave = new MenuItem { Header = $"Remove from '{cat}'" };
+            leave.Click += (_, _) => _vm.SetCategory(targets, "");
+            sub.Items.Add(leave);
+            var delete = new MenuItem { Header = $"Delete category '{cat}'" };
+            ToolTip.SetTip(delete, "Takes every app out of this category. The apps stay in the Saved list.");
+            delete.Click += (_, _) => _vm.DeleteCategory(cat);
+            sub.Items.Add(delete);
+        }
     }
 
     /// <summary>The No category heading has nothing to rename or remove.</summary>

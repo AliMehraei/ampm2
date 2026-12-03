@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-03
+
+### Added
+- **More in the Category menu** of a saved app (right-click ▸ **Category**, and the Category button on Windows): besides picking a category and **New category…**, it now has **Rename '…'…**, **Remove from '…'** (this app, or the selected apps) and **Delete category '…'** (every app in it moves to No category; the apps stay in the Saved list). The current category is checked.
+
+### Fixed
+- **Windows:** right-click ▸ **Category** on a saved app did not open its submenu. Menus with submenus now open them, with an arrow on the item.
+
 ## [1.9.0] - 2026-12-03
 
 ### Added

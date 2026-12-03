@@ -1026,21 +1026,32 @@ public sealed class MainViewModel : ObservableObject
 
     private async Task RenameCategoryAsync(SavedGroup? g)
     {
-        if (g is not { IsNamed: true }) return;
-        var name = await PromptAsync("Rename category", $"New name for '{g.Category}'. An existing category of that name takes in its apps.",
-            g.Category, "Category name", "Rename");
-        if (SavedCategories.Clean(name) is not { Length: > 0 } clean || clean.Equals(g.Category, StringComparison.Ordinal)) return;
-        _cats.RenameCategory(g.Category, clean);
+        if (g is { IsNamed: true }) await RenameCategoryAsync(g.Category);
+    }
+
+    public async Task RenameCategoryAsync(string category)
+    {
+        if (category.Length == 0) return;
+        var name = await PromptAsync("Rename category", $"New name for '{category}'. An existing category of that name takes in its apps.",
+            category, "Category name", "Rename");
+        if (SavedCategories.Clean(name) is not { Length: > 0 } clean || clean.Equals(category, StringComparison.Ordinal)) return;
+        _cats.RenameCategory(category, clean);
         RefreshCategories();
     }
 
     private void RemoveCategory(SavedGroup? g)
     {
-        if (g is not { IsNamed: true }) return;
-        var apps = SavedItems.Where(s => s.Category.Equals(g.Category, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (g is { IsNamed: true }) DeleteCategory(g.Category);
+    }
+
+    /// <summary>Takes every app out of the category (the apps themselves stay in the Saved list).</summary>
+    public void DeleteCategory(string category)
+    {
+        if (category.Length == 0) return;
+        var apps = SavedItems.Where(s => s.Category.Equals(category, StringComparison.OrdinalIgnoreCase)).ToList();
         _cats.Set(apps.Select(a => a.Name), "");
         RefreshCategories();
-        App.Toast("Category removed", $"{g.Category}: {apps.Count} app{(apps.Count == 1 ? "" : "s")} now have no category.", ToastKind.Success);
+        App.Toast("Category deleted", $"{category}: {apps.Count} app{(apps.Count == 1 ? "" : "s")} now have no category.", ToastKind.Success);
     }
 
     private void RefreshCategories()
