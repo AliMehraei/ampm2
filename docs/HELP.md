@@ -43,7 +43,7 @@ ampm2 talks to the pm2 daemon directly over pm2's own connection, so it stays li
 - **Header**: The connection status, the counters for online, stopped and errored processes, total CPU and memory, and the main buttons.
 - **Above the list**: Start all, Restart all and Stop all, and Refresh.
 - **Process list**: Everything pm2 runs. Switch to the Saved list with the tabs above it.
-- **Details pane**: Overview and logs of the selected process, or the definition of the selected saved app.
+- **Details pane**: Overview and logs of the selected process, or the definition of the selected saved app. Drag the gap between the list and the details pane to make it wider or narrower; ampm2 remembers the width.
 - **Tray icon** *(Windows)*: ampm2 keeps running in the notification area when you close the window.
 - **Menu bar icon** *(macOS)*: ampm2 keeps running in the menu bar when you close the window.
 

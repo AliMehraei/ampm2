@@ -24,6 +24,10 @@ public partial class MainWindow : Window
         InitializeComponent();
         Width = vm.Settings.Width;
         Height = vm.Settings.Height;
+        ContentGrid.ColumnDefinitions[2].Width = new GridLength(Math.Clamp(vm.Settings.DetailWidth, 320, 900));
+        DetailSplitter.DragCompleted += (_, _) => { _vm.Settings.DetailWidth = ContentGrid.ColumnDefinitions[2].ActualWidth; _vm.Settings.Save(); };
+        ListCard.SizeChanged += (_, e) => FitListToolbar(e.NewSize.Width);
+        ContentGrid.SizeChanged += (_, e) => FitDetailPane(e.NewSize.Width);
         if (OperatingSystem.IsMacOS())
         {
             // modern macOS look: content runs under the title bar, next to the traffic-light buttons
@@ -161,9 +165,38 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Fits the list card to its width (the details pane is resizable): drops the less important row columns, shrinks
+    /// the search boxes, and below 640 px moves the processes' bulk actions under the tabs. The Saved list's sync switch
+    /// is short enough to stay.
+    /// </summary>
+    private void FitListToolbar(double width)
+    {
+        ListCard.Classes.Set("compact", width < 720);   // the row columns no longer fit: drop ID / row buttons
+        ListCard.Classes.Set("narrow", width < 600);    // then Uptime and Restarts
+        // the search boxes give way to the filter buttons beside them (about 250 px), between 120 and 300 px
+        SearchBox.Width = SavedSearchBox.Width = Math.Clamp(width - 28 - 12 - 255, 120, 300);
+        bool narrow = width < 640;
+        Grid.SetRow(ProcessActions, narrow ? 1 : 0);
+        Grid.SetColumn(ProcessActions, narrow ? 0 : 1);
+        Grid.SetColumnSpan(ProcessActions, narrow ? 2 : 1);
+        ProcessActions.HorizontalAlignment = narrow ? Avalonia.Layout.HorizontalAlignment.Left : Avalonia.Layout.HorizontalAlignment.Right;
+        ProcessActions.Margin = narrow ? new Avalonia.Thickness(0, 10, 0, 0) : default;
+    }
+
+    /// <summary>The details pane never takes the list's minimum width: in a smaller window it gets narrower, not cut off.</summary>
+    private void FitDetailPane(double gridWidth)
+    {
+        var col = ContentGrid.ColumnDefinitions[2];
+        double max = Math.Clamp(gridWidth - 14 - ContentGrid.ColumnDefinitions[0].MinWidth, col.MinWidth, 900);
+        col.MaxWidth = max;
+        if (col.Width.IsAbsolute && col.Width.Value > max) col.Width = new GridLength(max);
+    }
+
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         if (WindowState == WindowState.Normal) { _vm.Settings.Width = Width; _vm.Settings.Height = Height; }
+        if (ContentGrid.ColumnDefinitions[2].ActualWidth > 0) _vm.Settings.DetailWidth = ContentGrid.ColumnDefinitions[2].ActualWidth;
         _vm.Settings.Save();
         if (!App.Quitting && _vm.Settings.CloseToMenuBar)
         {

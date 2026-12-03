@@ -23,6 +23,7 @@ public sealed class MacSettings
     public string DismissedUpdate { get; set; } = "";         // version whose update banner was closed
     public double Width { get; set; } = 1180;
     public double Height { get; set; } = 720;
+    public double DetailWidth { get; set; } = 420;               // the details pane, resized with the splitter
 
     private static string FilePath => Path.Combine(DataPaths.Dir, "settings.json");
 

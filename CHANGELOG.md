@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-03
+
+### Fixed
+- **macOS:** the details pane could not be resized. Drag the gap between the list and the details pane, as on Windows (320–900 px, never more than the window leaves for the list); ampm2 remembers the width. When the list gets narrow, its row buttons and ID, then Uptime and Restarts, step aside (the right-click menu and the details pane still have them), the search box shrinks, and Start all / Restart all / Stop all move under the tabs.
+
 ## [1.9.1] - 2026-12-03
 
 ### Added

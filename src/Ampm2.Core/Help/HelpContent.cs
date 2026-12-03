@@ -82,7 +82,7 @@ public static class HelpContent
             B("Header", "The connection status, the counters for online, stopped and errored processes, total CPU and memory, and the main buttons."),
             B("Above the list", "Start all, Restart all and Stop all, and Refresh."),
             B("Process list", "Everything pm2 runs. Switch to the Saved list with the tabs above it."),
-            B("Details pane", "Overview and logs of the selected process, or the definition of the selected saved app."),
+            B("Details pane", "Overview and logs of the selected process, or the definition of the selected saved app. Drag the gap between the list and the details pane to make it wider or narrower; ampm2 remembers the width."),
             B("Tray icon", "ampm2 keeps running in the notification area when you close the window.", W),
             B("Menu bar icon", "ampm2 keeps running in the menu bar when you close the window.", M),
         }),

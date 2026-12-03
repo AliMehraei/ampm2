@@ -111,13 +111,24 @@
         </Border>
 
         <!-- ================= content ================= -->
-        <Grid Grid.Row="2" Margin="20,0,20,20" ColumnDefinitions="*,14,420">
+        <Grid x:Name="ContentGrid" Grid.Row="2" Margin="20,0,20,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" MinWidth="440"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="420" MinWidth="320" MaxWidth="900"/>
+            </Grid.ColumnDefinitions>
 
             <!-- list card -->
-            <Border Classes="card">
+            <Border x:Name="ListCard" Classes="card">
+                <Border.Styles>
+                    <!-- compact: no ID / row buttons (the right-click menu and the details pane have them); narrow: no Uptime / Restarts either -->
+                    <Style Selector="Border#ListCard.compact :is(Control).col-id"><Setter Property="IsVisible" Value="False"/></Style>
+                    <Style Selector="Border#ListCard.narrow :is(Control).col-up"><Setter Property="IsVisible" Value="False"/></Style>
+                </Border.Styles>
                 <Grid RowDefinitions="Auto,Auto,*">
                     <StackPanel Margin="14,12,14,8" Spacing="10">
-                        <DockPanel>
+                        <!-- tabs + actions; a narrow card (details pane dragged wide) puts the actions on a row of their own -->
+                        <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto">
                             <Border Classes="segments" HorizontalAlignment="Left">
                                 <StackPanel Orientation="Horizontal">
                                     <ToggleButton Classes="seg" AutomationProperties.Name="Processes" IsChecked="{Binding IsProcessView, Mode=OneWay}" Command="{Binding SetViewCommand}" CommandParameter="processes">
@@ -134,7 +145,7 @@
                             </Border>
 
                             <!-- bulk actions + refresh (processes) -->
-                            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" IsVisible="{Binding IsProcessView}">
+                            <StackPanel x:Name="ProcessActions" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="6" IsVisible="{Binding IsProcessView}">
                                 <Button Classes="small" AutomationProperties.Name="Start all" Command="{Binding StartAllCommand}" ToolTip.Tip="Start every stopped or errored process">
                                     <StackPanel Orientation="Horizontal" Spacing="6"><PathIcon Data="{StaticResource IcPlay}" Foreground="{x:Static vm:StatusBrushes.Online}"/><TextBlock Text="Start all"/></StackPanel>
                                 </Button>
@@ -147,10 +158,10 @@
                                 <Border Width="1" Height="18" Background="{DynamicResource Line}" Margin="4,0" VerticalAlignment="Center"/>
                                 <Button Classes="icon" ToolTip.Tip="Refresh · ⌘R" Command="{Binding RefreshCommand}"><PathIcon Data="{StaticResource IcRestart}"/></Button>
                             </StackPanel>
-                            <ToggleSwitch DockPanel.Dock="Right" HorizontalAlignment="Right" IsChecked="{Binding AutoSyncSaved}" IsVisible="{Binding IsSavedView}"
+                            <ToggleSwitch x:Name="SyncSwitch" Grid.Column="1" HorizontalAlignment="Right" IsChecked="{Binding AutoSyncSaved}" IsVisible="{Binding IsSavedView}"
                                           OnContent="Keep in sync with pm2" OffContent="Keep in sync with pm2"
                                           ToolTip.Tip="Every app pm2 runs is copied here automatically. Apps removed from pm2 stay saved."/>
-                        </DockPanel>
+                        </Grid>
 
                         <!-- processes: search + filters -->
                         <Grid ColumnDefinitions="*,Auto" IsVisible="{Binding IsProcessView}" IsEnabled="{Binding IsConnected}">
@@ -227,14 +238,14 @@
                     </StackPanel>
 
                     <!-- column headers -->
-                    <Grid Grid.Row="1" Margin="16,0,16,4" ColumnDefinitions="*,92,92,92,70,44,128" IsVisible="{Binding ShowList}">
+                    <Grid Grid.Row="1" Margin="16,0,16,4" ColumnDefinitions="*,92,92,92,Auto,Auto,Auto" IsVisible="{Binding ShowList}">
                         <Button Classes="colhead" Content="NAME" Command="{Binding SortCommand}" CommandParameter="name" Margin="-4,0,0,0"/>
                         <Button Grid.Column="1" Classes="colhead" Content="STATUS" Command="{Binding SortCommand}" CommandParameter="status"/>
                         <Button Grid.Column="2" Classes="colhead" Content="CPU" Command="{Binding SortCommand}" CommandParameter="cpu"/>
                         <Button Grid.Column="3" Classes="colhead" Content="MEMORY" Command="{Binding SortCommand}" CommandParameter="mem"/>
-                        <Button Grid.Column="4" Classes="colhead" Content="UPTIME" Command="{Binding SortCommand}" CommandParameter="uptime"/>
-                        <Button Grid.Column="5" Classes="colhead" Content="↻" ToolTip.Tip="Restarts" Command="{Binding SortCommand}" CommandParameter="restarts"/>
-                        <Button Grid.Column="6" Classes="colhead" Content="ID" HorizontalAlignment="Right" Command="{Binding SortCommand}" CommandParameter="id"/>
+                        <Panel Grid.Column="4" Width="70" Classes="col-up"><Button Classes="colhead" Content="UPTIME" Command="{Binding SortCommand}" CommandParameter="uptime"/></Panel>
+                        <Panel Grid.Column="5" Width="44" Classes="col-up"><Button Classes="colhead" Content="↻" ToolTip.Tip="Restarts" Command="{Binding SortCommand}" CommandParameter="restarts"/></Panel>
+                        <Panel Grid.Column="6" Width="128" Classes="col-id"><Button Classes="colhead" Content="ID" HorizontalAlignment="Right" Command="{Binding SortCommand}" CommandParameter="id"/></Panel>
                     </Grid>
 
                     <!-- process rows -->
@@ -242,7 +253,7 @@
                              IsVisible="{Binding ShowList}" Padding="0,0,0,8" DoubleTapped="ProcessList_DoubleTapped">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <Grid Height="54" ColumnDefinitions="*,92,92,92,70,44,128" Background="Transparent">
+                                <Grid Height="54" ColumnDefinitions="*,92,92,92,Auto,Auto,Auto" Background="Transparent">
                                     <Grid.ContextMenu>
                                         <ContextMenu>
                                             <MenuItem Header="Start" Command="{Binding #Root.DataContext.StartCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanStart}"/>
@@ -283,9 +294,9 @@
                                         <TextBlock Text="{Binding MemText}" FontSize="12.5"/>
                                         <Border Classes="track"><Border Classes="fill" Background="{x:Static vm:StatusBrushes.Online}" Width="{Binding MemBarWidth}"/></Border>
                                     </StackPanel>
-                                    <TextBlock Grid.Column="4" Text="{Binding UptimeText}" VerticalAlignment="Center" FontSize="12.5" Classes="dim"/>
-                                    <TextBlock Grid.Column="5" Text="{Binding Restarts}" VerticalAlignment="Center" FontSize="12.5" Foreground="{Binding RestartsBrush}"/>
-                                    <Panel Grid.Column="6">
+                                    <TextBlock Grid.Column="4" Width="70" Text="{Binding UptimeText}" VerticalAlignment="Center" FontSize="12.5" Classes="dim col-up"/>
+                                    <TextBlock Grid.Column="5" Width="44" Text="{Binding Restarts}" VerticalAlignment="Center" FontSize="12.5" Foreground="{Binding RestartsBrush}" Classes="col-up"/>
+                                    <Panel Grid.Column="6" Width="128" Classes="col-id">
                                         <TextBlock Classes="rowid faint" Text="{Binding IdText}" HorizontalAlignment="Right" VerticalAlignment="Center" FontSize="12" Margin="0,0,4,0"/>
                                         <StackPanel Classes="actions" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <!-- one Start/Stop button that changes, so the clicked button never vanishes under the pointer -->
@@ -470,6 +481,11 @@
                     </StackPanel>
                 </Grid>
             </Border>
+
+            <!-- drag the gap between the cards to resize the details pane (remembered) -->
+            <GridSplitter x:Name="DetailSplitter" Grid.Column="1" Background="Transparent" ResizeDirection="Columns"
+                          ResizeBehavior="PreviousAndNext" Cursor="SizeWestEast" Focusable="False"
+                          ToolTip.Tip="Drag to resize the details pane"/>
 
             <!-- detail card -->
             <Border Grid.Column="2" Classes="card">
