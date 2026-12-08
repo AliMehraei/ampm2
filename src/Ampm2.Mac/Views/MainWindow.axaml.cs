@@ -117,14 +117,39 @@ public partial class MainWindow : Window
 
     private SavedRow? _categoryRow;
 
-    /// <summary>Row menu ▸ Category: every category (the current one checked), No category, New category….</summary>
-    private void SavedRowMenu_Opening(object? sender, CancelEventArgs e)
+    private static MenuItem MenuEntry(string header, System.Windows.Input.ICommand command, object? parameter, string? tip = null)
     {
-        if (sender is not ContextMenu menu || menu.DataContext is not SavedRow row) return;
-        var sub = menu.Items.OfType<MenuItem>().FirstOrDefault(m => m.Tag as string == "category");
-        if (sub == null) return;
+        var mi = new MenuItem { Header = header, Command = command, CommandParameter = parameter };
+        if (tip != null) ToolTip.SetTip(mi, tip);
+        return mi;
+    }
+
+    /// <summary>
+    /// Right-click on a Saved row: Start in pm2 · Export… · Show working folder · Category ▸ · Remove from Saved list….
+    /// The menu is built new at every right-click (live 2026-12-08: a menu attached in XAML and refilled in its Opening
+    /// event showed a category created a moment before only after a few right-clicks).
+    /// </summary>
+    private void SavedRow_ContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Control target || target.DataContext is not SavedRow row) return;
+        e.Handled = true;
+        var menu = new MenuFlyout();
+        menu.Items.Add(MenuEntry("Start in pm2", _vm.StartSavedCommand, row));
+        menu.Items.Add(MenuEntry("Export…", _vm.ExportSavedCommand, row));
+        menu.Items.Add(MenuEntry("Show working folder", _vm.OpenFolderCommand, row.Cwd));
+        menu.Items.Add(new Separator());
+        var sub = new MenuItem { Header = "Category" };
+        FillCategoryMenu(sub, row);
+        menu.Items.Add(sub);
+        menu.Items.Add(new Separator());
+        menu.Items.Add(MenuEntry("Remove from Saved list…", _vm.RemoveSavedCommand, row));
+        menu.ShowAt(target, showAtPointer: true);
+    }
+
+    /// <summary>Row menu ▸ Category: every category (the current one checked), New category…, and the row's own category actions.</summary>
+    private void FillCategoryMenu(MenuItem sub, SavedRow row)
+    {
         var targets = _vm.SavedTargets(row);
-        sub.Items.Clear();
         foreach (var cat in _vm.CategorySuggestions)
         {
             var c = cat;
@@ -153,10 +178,36 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>The No category heading has nothing to rename or remove.</summary>
-    private void GroupMenu_Opening(object? sender, CancelEventArgs e)
+    /// <summary>
+    /// Right-click on a category heading (Saved list and Processes page): Start all · Stop all · Pause · Resume on every app
+    /// of the category, then Rename… and Remove category (not on No category). Pause = Stop and Resume = Start: pm2 has no
+    /// pause of its own (owner decision 2026-12-08).
+    /// </summary>
+    private void GroupHead_ContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is ContextMenu { DataContext: SavedGroup { IsNamed: false } }) e.Cancel = true;
+        if (sender is not Control target || target.DataContext is not SavedGroup g) return;
+        e.Handled = true;
+        var (canStart, canStop) = _vm.CategoryRunState(g.Category, g.ForProcesses);
+        var menu = new MenuFlyout();
+        menu.Items.Add(Run("Start all", "start", canStart, g.ForProcesses ? "Starts the stopped processes of this category" : "Starts the apps of this category that are not running, also the ones not in pm2 yet"));
+        menu.Items.Add(Run("Stop all", "stop", canStop, "Stops the running processes of this category. pm2 keeps them in its list"));
+        menu.Items.Add(Run("Pause", "pause", canStop, "Same as Stop all: the apps stay in pm2, Resume starts them again"));
+        menu.Items.Add(Run("Resume", "resume", canStart, "Same as Start all"));
+        if (g.IsNamed)
+        {
+            menu.Items.Add(new Separator());
+            menu.Items.Add(MenuEntry("Rename category…", _vm.RenameCategoryCommand, g));
+            menu.Items.Add(MenuEntry("Remove category", _vm.RemoveCategoryCommand, g, "Its apps keep running and stay in the Saved list, with no category"));
+        }
+        menu.ShowAt(target, showAtPointer: true);
+
+        MenuItem Run(string header, string verb, bool enabled, string tip)
+        {
+            var mi = new MenuItem { Header = header, IsEnabled = enabled };
+            ToolTip.SetTip(mi, tip);
+            mi.Click += async (_, _) => await _vm.CategoryActionAsync(g.Category, g.ForProcesses, verb);
+            return mi;
+        }
     }
 
     private void OnKeyDown(object? sender, KeyEventArgs e)

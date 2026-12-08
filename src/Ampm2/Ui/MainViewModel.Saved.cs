@@ -201,6 +201,52 @@ public sealed partial class MainViewModel
         App.Toast("Category deleted", $"{category}: {apps.Count} app{(apps.Count == 1 ? "" : "s")} now have no category.", ToastKind.Success);
     }
 
+    // ---------------- category heading: Start all / Stop all / Pause / Resume ----------------
+    // pm2 has no pause of its own: Pause is Stop (pm2 keeps the app in its list) and Resume is Start (owner decision 2026-12-08).
+
+    /// <summary>The pm2 processes (every instance) whose app is in the category; "" = No category.</summary>
+    private List<ProcessItem> CategoryProcesses(string category) =>
+        Items.Where(p => _categories.Get(p.Name).Equals(category, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    /// <summary>The category's Saved apps that are not in pm2 now.</summary>
+    private List<SavedApp> CategoryMissing(string category) =>
+        SavedItems.Where(s => s.IsMissing && s.Category.Equals(category, StringComparison.OrdinalIgnoreCase)).ToList();
+
+    /// <summary>What a heading's menu can do now. A Saved list heading also starts the apps of its category that are not in pm2.</summary>
+    public (bool CanStart, bool CanStop) CategoryRunState(string category, bool processes)
+    {
+        var procs = CategoryProcesses(category);
+        return (IsConnected && (procs.Any(p => p.CanStart) || (!processes && CanUseCli && CategoryMissing(category).Count > 0)),
+                IsConnected && procs.Any(p => p.CanStop));
+    }
+
+    /// <summary>
+    /// A heading's Start all / Stop all / Pause / Resume ("start", "stop", "pause", "resume") on every app of the category,
+    /// also the ones the search or filter hides. Stop and Pause ask first (Settings ▸ confirm destructive actions).
+    /// </summary>
+    public async Task CategoryActionAsync(string category, bool processes, string verb)
+    {
+        var title = category.Length > 0 ? category : SavedCategories.NoCategory;
+        var procs = CategoryProcesses(category);
+        if (verb is "stop" or "pause")
+        {
+            var targets = procs.Where(p => p.CanStop).ToList();
+            if (targets.Count == 0) return;
+            var word = verb == "pause" ? "Pause" : "Stop";
+            int apps = targets.Select(t => t.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+            if (Settings.ConfirmDestructive && !await ConfirmAsync($"{word} '{title}'?",
+                    $"This stops {targets.Count} running process{(targets.Count == 1 ? "" : "es")} ({apps} app{(apps == 1 ? "" : "s")}) of this category. " +
+                    "pm2 keeps them in its list, so Start all or Resume starts them again.", verb == "pause" ? "Pause" : "Stop all", true))
+                return;
+            await ActOnAsync(targets, "stop");
+            return;
+        }
+        var stopped = procs.Where(p => p.CanStart).ToList();
+        var missing = processes ? new List<SavedApp>() : CategoryMissing(category);
+        if (stopped.Count > 0) await ActOnAsync(stopped, "start");
+        if (missing.Count > 0 && CanUseCli) await StartSavedAsync(missing);
+    }
+
     private void ApplyCategories(bool wasGrouped)
     {
         foreach (var s in SavedItems) s.Category = _categories.Get(s.Name);

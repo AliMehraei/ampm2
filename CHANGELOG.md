@@ -5,6 +5,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.5] - 2026-12-08
+
+### Added
+- **Start, stop, pause or resume a whole category**, in both apps: right-click a category heading in the Saved list or on the Processes page. The four act on every app of the category, also the ones the search or filter hides. pm2 has no pause of its own, so **Pause** stops the apps (pm2 keeps them) and **Resume** starts them, like **Stop all** and **Start all**. In the Saved list, Start all also starts the apps that are not in pm2 yet. Stop all and Pause ask first when *Confirm delete / stop all / flush* is on.
+
+### Fixed
+- **macOS: a new category is listed at the first right-click.** After a category was created, the Category menu of another app could still show the old list until it was opened a few more times. The row menu is now built anew at every right-click.
+
 ## [1.9.4] - 2026-12-03
 
 ### Added

@@ -24,14 +24,8 @@
     <Window.DataTemplates>
         <DataTemplate DataType="vm:SavedGroup">
             <Button Classes="grouphead" Classes.first="{Binding IsFirst}" Command="{Binding #Root.DataContext.ToggleGroupCommand}" CommandParameter="{Binding}"
-                    ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Title}">
-                <Button.ContextMenu>
-                    <ContextMenu Opening="GroupMenu_Opening">
-                        <MenuItem Header="Rename category…" Command="{Binding #Root.DataContext.RenameCategoryCommand}" CommandParameter="{Binding}"/>
-                        <MenuItem Header="Remove category" Command="{Binding #Root.DataContext.RemoveCategoryCommand}" CommandParameter="{Binding}"
-                                  ToolTip.Tip="Its apps keep running and stay in the Saved list, with no category"/>
-                    </ContextMenu>
-                </Button.ContextMenu>
+                    ToolTip.Tip="{Binding Tip}" AutomationProperties.Name="{Binding Title}" ContextRequested="GroupHead_ContextRequested">
+                <!-- right-click: Start all · Stop all · Pause · Resume · Rename… · Remove (built at every right-click, MainWindow.axaml.cs) -->
                 <!-- chevron · colour swatch · name · count pill · running · rule -->
                 <Grid ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*" VerticalAlignment="Center">
                     <PathIcon Classes="chev" Classes.collapsed="{Binding IsCollapsed}" Data="{StaticResource IcChevronDown}" Margin="0,0,8,0"/>
@@ -400,21 +394,9 @@
                              IsVisible="{Binding IsSavedView}" Padding="0,0,0,8">
                         <ListBox.DataTemplates>
                             <DataTemplate DataType="vm:SavedRow">
-                                <Grid Height="54" ColumnDefinitions="*,Auto,150" Background="Transparent">
-                                    <Grid.ContextMenu>
-                                        <ContextMenu Opening="SavedRowMenu_Opening">
-                                            <MenuItem Header="Start in pm2" Command="{Binding #Root.DataContext.StartSavedCommand}" CommandParameter="{Binding}"/>
-                                            <MenuItem Header="Export…" Command="{Binding #Root.DataContext.ExportSavedCommand}" CommandParameter="{Binding}"/>
-                                            <MenuItem Header="Show working folder" Command="{Binding #Root.DataContext.OpenFolderCommand}" CommandParameter="{Binding Cwd}"/>
-                                            <Separator/>
-                                            <!-- filled when the menu opens: every category, No category, New category… -->
-                                            <MenuItem Header="Category" Tag="category">
-                                                <MenuItem Header="No category"/>
-                                            </MenuItem>
-                                            <Separator/>
-                                            <MenuItem Header="Remove from Saved list…" Command="{Binding #Root.DataContext.RemoveSavedCommand}" CommandParameter="{Binding}"/>
-                                        </ContextMenu>
-                                    </Grid.ContextMenu>
+                                <Grid Height="54" ColumnDefinitions="*,Auto,150" Background="Transparent" ContextRequested="SavedRow_ContextRequested">
+                                    <!-- right-click: Start in pm2 · Export… · Show working folder · Category ▸ · Remove… (built at every right-click,
+                                         so a category created a moment ago is always listed; MainWindow.axaml.cs) -->
                                     <!-- category accent: a short bar in the row's left padding, apart from the selection background -->
                                     <Border Width="3" Height="26" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-8,0,0,0"
                                             Background="{Binding CategoryBrush}" IsVisible="{Binding HasCategory}" IsHitTestVisible="False"/>

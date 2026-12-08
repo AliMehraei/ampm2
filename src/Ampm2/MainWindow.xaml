@@ -123,7 +123,7 @@
                             <ControlTemplate TargetType="GroupItem">
                                 <StackPanel>
                                     <ToggleButton x:Name="GroupHeader" Loaded="CategoryHeader_Loaded" Click="CategoryHeader_Click" Cursor="Hand"
-                                                  Margin="0,10,0,4" ToolTip="Click to collapse or expand · right-click to rename"
+                                                  Margin="0,10,0,4" ToolTip="Click to collapse or expand · right-click to start, stop or rename"
                                                   AutomationProperties.Name="{Binding Name}">
                                         <ToggleButton.Template>
                                             <ControlTemplate TargetType="ToggleButton">
@@ -164,9 +164,15 @@
                                             </ControlTemplate>
                                         </ToggleButton.Template>
                                         <ToggleButton.ContextMenu>
+                                            <!-- Pause = Stop and Resume = Start: pm2 has no pause of its own (owner decision 2026-12-08) -->
                                             <ContextMenu Opened="CategoryHeaderMenu_Opened">
-                                                <MenuItem Header="Rename category…" Tag="&#xE8AC;" Click="RenameCategory_Click"/>
-                                                <MenuItem Header="Remove category" Tag="&#xE894;" ToolTip="Moves its apps to No category. The apps stay in the Saved list." Click="RemoveCategory_Click"/>
+                                                <MenuItem Name="CatStart" Header="Start all" Tag="&#xE768;" Click="CategoryRun_Click" ToolTip="Starts the apps of this category that are not running"/>
+                                                <MenuItem Name="CatStop" Header="Stop all" Tag="&#xE71A;" Click="CategoryRun_Click" ToolTip="Stops the running processes of this category. pm2 keeps them in its list."/>
+                                                <MenuItem Name="CatPause" Header="Pause" Tag="&#xE769;" Click="CategoryRun_Click" ToolTip="Same as Stop all: the apps stay in pm2, Resume starts them again."/>
+                                                <MenuItem Name="CatResume" Header="Resume" Tag="&#xE768;" Click="CategoryRun_Click" ToolTip="Same as Start all"/>
+                                                <Separator Name="CatNamedSeparator"/>
+                                                <MenuItem Name="CatRename" Header="Rename category…" Tag="&#xE8AC;" Click="RenameCategory_Click"/>
+                                                <MenuItem Name="CatRemove" Header="Remove category" Tag="&#xE894;" ToolTip="Moves its apps to No category. The apps stay in the Saved list." Click="RemoveCategory_Click"/>
                                             </ContextMenu>
                                         </ToggleButton.ContextMenu>
                                     </ToggleButton>

@@ -308,12 +308,34 @@ public partial class MainWindow : Window
         else _vm.SetCategoryCollapsed(GroupNameOf(t.DataContext), t.IsChecked != true);
     }
 
-    /// <summary>The No category heading has nothing to rename or remove.</summary>
+    /// <summary>The heading's category as stored: "" for the No category heading.</summary>
+    private static string StoredCategory(string groupName) => groupName == SavedCategories.NoCategory ? "" : groupName;
+
+    /// <summary>
+    /// Heading menu: Start all / Resume only while something of the category can start, Stop all / Pause only while something
+    /// runs; the No category heading has nothing to rename or remove, so those two are hidden there.
+    /// </summary>
     private void CategoryHeaderMenu_Opened(object sender, RoutedEventArgs e)
     {
-        if (sender is not ContextMenu cm) return;
-        bool named = !GroupNameOf((cm.PlacementTarget as FrameworkElement)?.DataContext).Equals(SavedCategories.NoCategory, StringComparison.Ordinal);
-        foreach (var i in cm.Items.OfType<MenuItem>()) i.IsEnabled = named;
+        if (sender is not ContextMenu cm || cm.PlacementTarget is not FrameworkElement head) return;
+        var category = StoredCategory(GroupNameOf(head.DataContext));
+        var (canStart, canStop) = _vm.CategoryRunState(category, InProcessList(head));
+        foreach (var i in cm.Items.OfType<FrameworkElement>())
+        {
+            switch (i.Name)
+            {
+                case "CatStart" or "CatResume": i.IsEnabled = canStart; break;
+                case "CatStop" or "CatPause": i.IsEnabled = canStop; break;
+                case "CatNamedSeparator" or "CatRename" or "CatRemove": i.Visibility = category.Length > 0 ? Visibility.Visible : Visibility.Collapsed; break;
+            }
+        }
+    }
+
+    private async void CategoryRun_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Parent: ContextMenu { PlacementTarget: FrameworkElement head } } mi) return;
+        var verb = mi.Name switch { "CatStart" => "start", "CatStop" => "stop", "CatPause" => "pause", "CatResume" => "resume", _ => "" };
+        if (verb.Length > 0) await _vm.CategoryActionAsync(StoredCategory(GroupNameOf(head.DataContext)), InProcessList(head), verb);
     }
 
     private static string HeaderGroupOf(object sender) =>

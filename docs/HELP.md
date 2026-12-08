@@ -173,6 +173,7 @@ Group saved apps under headings such as Backend, Frontend or Tools. As soon as o
 - **Collapse a group** *(macOS)*: Click its heading. ampm2 remembers which groups are collapsed. The arrow keys skip the headings and the apps of collapsed groups.
 - **Headings**: Each category has its own colour: the square on its heading and a thin bar beside its apps. A heading also shows how many apps it holds and, while some of them run in pm2, how many are running.
 - **Rename or remove a category**: Right-click its heading, or use the Category menu of one of its apps. Renaming to the name of another category merges the two. Removing or deleting a category moves its apps to No category; the apps stay in the Saved list.
+- **Start or stop a whole category**: Right-click a heading, in the Saved list or on the Processes page: Start all, Stop all, Pause and Resume act on every app of that category, also the ones the search or filter hides. pm2 has no pause of its own, so Pause is the same as Stop all (pm2 keeps the apps in its list) and Resume the same as Start all. In the Saved list, Start all also starts the category's apps that are not in pm2 yet. Stop all and Pause ask first when Confirm delete / stop all / flush is on. No category has these four as well.
 
 > Search also matches the category name. Categories are kept in categories.json next to the Saved list, so exports stay plain ecosystem files that pm2 can start as they are.
 
