@@ -94,7 +94,7 @@ ampm2 talks to the pm2 daemon directly over pm2's own connection, so it stays li
 
 - **Row buttons**: Hover a row, or select it, to show Start or Stop, Restart, Logs and Delete.
 - **Right-click a row** *(Windows)*: Start, Stop, Restart, Reload, Logs, Open working folder, Reset restart counter, Flush logs and Delete.
-- **Right-click a row** *(macOS)*: Start, Stop, Restart, Reload, Logs, Show working folder, Flush logs and Delete.
+- **Right-click a row** *(macOS)*: Start or Stop (whichever applies), Restart, Reload (cluster apps only), Logs, Show working folder, Flush logs and Delete.
 - **Details pane**: Start or Stop, Restart, Reload and Delete for the selected process.
 - **Above the list**: Start all starts every stopped or errored process, Restart all restarts every process, and Stop all stops every running one. Next to them, Refresh reads the list again.
 - **Header**: Save the process list (pm2 save).

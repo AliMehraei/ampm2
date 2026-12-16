@@ -318,10 +318,10 @@
                                 <Grid Height="54" ColumnDefinitions="*,92,92,92,Auto,Auto,Auto" Background="Transparent">
                                     <Grid.ContextMenu>
                                         <ContextMenu>
-                                            <MenuItem Header="Start" Command="{Binding #Root.DataContext.StartCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanStart}"/>
-                                            <MenuItem Header="Stop" Command="{Binding #Root.DataContext.StopCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanStop}"/>
+                                            <MenuItem Header="Start" Command="{Binding #Root.DataContext.StartCommand}" CommandParameter="{Binding}" IsVisible="{Binding !CanStop}"/>
+                                            <MenuItem Header="Stop" Command="{Binding #Root.DataContext.StopCommand}" CommandParameter="{Binding}" IsVisible="{Binding CanStop}"/>
                                             <MenuItem Header="Restart" Command="{Binding #Root.DataContext.RestartCommand}" CommandParameter="{Binding}"/>
-                                            <MenuItem Header="Reload (zero-downtime)" Command="{Binding #Root.DataContext.ReloadCommand}" CommandParameter="{Binding}"/>
+                                            <MenuItem Header="Reload (zero-downtime)" Command="{Binding #Root.DataContext.ReloadCommand}" CommandParameter="{Binding}" IsVisible="{Binding IsCluster}"/>
                                             <Separator/>
                                             <MenuItem Header="Logs" Command="{Binding #Root.DataContext.ShowLogsCommand}" CommandParameter="{Binding}"/>
                                             <MenuItem Header="Show working folder" Command="{Binding #Root.DataContext.OpenFolderCommand}" CommandParameter="{Binding P.Cwd}"/>

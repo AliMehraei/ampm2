@@ -121,7 +121,7 @@ public static class HelpContent
             H("Where to find them"),
             B("Row buttons", "Hover a row, or select it, to show Start or Stop, Restart, Logs and Delete."),
             B("Right-click a row", "Start, Stop, Restart, Reload, Logs, Open working folder, Reset restart counter, Flush logs and Delete.", W),
-            B("Right-click a row", "Start, Stop, Restart, Reload, Logs, Show working folder, Flush logs and Delete.", M),
+            B("Right-click a row", "Start or Stop (whichever applies), Restart, Reload (cluster apps only), Logs, Show working folder, Flush logs and Delete.", M),
             B("Details pane", "Start or Stop, Restart, Reload and Delete for the selected process."),
             B("Above the list", "Start all starts every stopped or errored process, Restart all restarts every process, and Stop all stops every running one. Next to them, Refresh reads the list again."),
             B("Header", "Save the process list (pm2 save)."),

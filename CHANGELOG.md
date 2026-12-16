@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.7] - 2026-12-16
+
+### Changed
+- **macOS: a shorter row menu.** Right-click on a process shows only **Start** or **Stop** (whichever applies, like the row button) instead of both with one greyed out, and **Reload (zero-downtime)** only for cluster apps, where it differs from Restart.
+
 ## [1.9.6] - 2026-12-16
 
 ### Fixed
