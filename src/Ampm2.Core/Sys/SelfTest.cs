@@ -220,6 +220,22 @@ public static class SelfTest
             Check("amp codec round trip (chunked + whole)", got.Count == 2 && got.All(f => f.Count == 3 && Amp.AsString(f[1]) == "id:7" && f[2].Length == 0 && Amp.AsString(f[0]) == "{\"a\":[1,2,3]}"));
         }
 
+        // log queue: limited while nothing reads it (hidden window, paused view), the newest output stays
+        {
+            var q = new LogQueue();
+            for (int i = 0; i < 20_000; i++) q.Enqueue(new LogEvent(1, false, "line " + i, DateTime.Now));
+            bool ok = q.Count == LogQueue.MaxEvents && q.TakeDropped() && !q.TakeDropped()
+                      && q.TryDequeue(out var first) && first.Text == "line " + (20_000 - LogQueue.MaxEvents);
+            var big = new string('x', 100_000);
+            for (int i = 0; i < 500; i++) q.Enqueue(new LogEvent(1, false, big, DateTime.Now));
+            ok &= q.Chars <= LogQueue.MaxChars && q.Count > 0;
+            q.Clear();
+            q.Enqueue(new LogEvent(1, false, new string('x', LogQueue.MaxChars + 1), DateTime.Now));
+            ok &= q.Count == 1;   // a single oversized event is still shown
+            q.Clear();
+            Check("log queue stays within its limits", ok && q.IsEmpty && q.Chars == 0 && !q.TakeDropped());
+        }
+
         Pm2Rpc? rpc = null;
         Pm2Bus? bus = null;
         try

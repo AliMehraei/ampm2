@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.6] - 2026-12-16
+
+### Fixed
+- **Memory no longer grows while the window is hidden**, in both apps. With the Logs tab open and the window closed to the menu bar or tray, or minimized, ampm2 kept every new log line of the selected app until the window came back: after hours with a busy app that could be gigabytes. It now keeps only the newest output, and marks the place in the log view where older output was skipped. Very long log lines are limited too, also while the view is open or paused.
+
 ## [1.9.5] - 2026-12-08
 
 ### Added

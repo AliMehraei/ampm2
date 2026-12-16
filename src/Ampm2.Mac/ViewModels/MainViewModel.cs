@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -34,7 +33,7 @@ public sealed class MainViewModel : ObservableObject
     private Pm2Bus? _bus;
     private readonly IProcessMetrics _metrics = ProcessMetricsFactory.Create();
     private readonly DispatcherTimer _metricsTimer, _listTimer, _retryTimer, _eventDebounce, _logFlush;
-    private readonly ConcurrentQueue<LogEvent> _pendingLogs = new();
+    private readonly LogQueue _pendingLogs = new();
     private AppLibrary _library = AppLibrary.Load();
     private readonly SavedCategories _cats = SavedCategories.Load();
     private readonly RunHistory _runs = RunHistory.Load();
@@ -564,7 +563,7 @@ public sealed class MainViewModel : ObservableObject
     {
         _logTarget = id;
         if (_bus != null) _bus.LogFilter = id;
-        while (_pendingLogs.TryDequeue(out _)) { }
+        _pendingLogs.Clear();
     }
     private void SwitchLogTarget() { SetLogTarget(_selected?.Id ?? -1); LoadLogHistory(); }
 
@@ -596,7 +595,8 @@ public sealed class MainViewModel : ObservableObject
     private void FlushLogs()
     {
         if (_pendingLogs.IsEmpty) return;
-        if (_pauseLogs) { while (_pendingLogs.Count > 5000 && _pendingLogs.TryDequeue(out _)) { } return; }
+        if (_pauseLogs) return;   // the queue keeps the newest output, up to its limit
+        if (_pendingLogs.TakeDropped()) Logs.Add(new LogLine("older output skipped", LogKind.Marker));
         int added = 0;
         while (added < 2000 && _pendingLogs.TryDequeue(out var e))
         {
@@ -611,6 +611,11 @@ public sealed class MainViewModel : ObservableObject
             }
         }
         if (Logs.Count > 4500) while (Logs.Count > 4000) Logs.RemoveAt(0);
+        // lines can be very long (JSON dumps): limit the text too, not only the number of lines
+        long chars = 0;
+        int keep = Logs.Count;
+        while (keep > 0 && (chars += Logs[keep - 1].Text.Length) <= LogQueue.MaxChars) keep--;
+        for (; keep > 0 && Logs.Count > 1; keep--) Logs.RemoveAt(0);
         if (added > 0) LogsAppended?.Invoke(false);
     }
 
@@ -758,7 +763,7 @@ public sealed class MainViewModel : ObservableObject
         var t = row ?? _selected;
         if (t == null || !await FlushAsync(t)) return;
         if (_selected != t || !LogsVisible) return;
-        while (_pendingLogs.TryDequeue(out _)) { }
+        _pendingLogs.Clear();
         Logs.Clear();
         LoadLogHistory();   // the truncated files: only the stream markers remain
     }

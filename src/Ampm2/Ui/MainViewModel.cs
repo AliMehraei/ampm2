@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -49,7 +48,7 @@ public sealed partial class MainViewModel : ObservableObject
     private readonly ProcessMetrics _metrics = new();
     private readonly Dispatcher _ui = Dispatcher.CurrentDispatcher;
     private readonly DispatcherTimer _metricsTimer, _listTimer, _retryTimer, _eventDebounce, _logFlush;
-    private readonly ConcurrentQueue<LogEvent> _pendingLogs = new();
+    private readonly LogQueue _pendingLogs = new();
     private bool _connecting, _visible = true, _refreshing, _refreshAgain;
 
     public MainViewModel(Settings settings)
@@ -559,7 +558,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         _logTarget = id;
         if (_bus != null) _bus.LogFilter = id;
-        while (_pendingLogs.TryDequeue(out _)) { }
+        _pendingLogs.Clear();
     }
 
     private void SwitchLogTarget()
@@ -598,9 +597,10 @@ public sealed partial class MainViewModel : ObservableObject
     private void FlushLogs()
     {
         if (_pendingLogs.IsEmpty) return;
-        if (_pauseLogs) { while (_pendingLogs.Count > 5000 && _pendingLogs.TryDequeue(out _)) { } return; }
+        if (_pauseLogs) return;   // the queue keeps the newest output, up to its limit
+        if (_pendingLogs.TakeDropped()) Logs.Add(new LogLine("older output skipped", LogKind.Marker));
         int added = 0;
-        while (_pendingLogs.TryDequeue(out var e) && added < 2000)
+        while (added < 2000 && _pendingLogs.TryDequeue(out var e))
         {
             if (e.ProcessId != _logTarget) continue;
             if (e.IsError ? _logStream == "out" : _logStream == "err") continue;
@@ -614,7 +614,12 @@ public sealed partial class MainViewModel : ObservableObject
             }
         }
         const int cap = 4000;
-        if (Logs.Count > cap + 500) { while (Logs.Count > cap) Logs.RemoveAt(0); }
+        if (Logs.Count > cap + 500) while (Logs.Count > cap) Logs.RemoveAt(0);
+        // lines can be very long (JSON dumps): limit the text too, not only the number of lines
+        long chars = 0;
+        int keep = Logs.Count;
+        while (keep > 0 && (chars += Logs[keep - 1].Text.Length) <= LogQueue.MaxChars) keep--;
+        for (; keep > 0 && Logs.Count > 1; keep--) Logs.RemoveAt(0);
         if (added > 0) LogsAppended?.Invoke(false);
     }
 
