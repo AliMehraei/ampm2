@@ -117,6 +117,30 @@ public partial class MainWindow : Window
 
     private SavedRow? _categoryRow;
 
+    /// <summary>
+    /// The menu on screen. macOS can leave a popup menu floating over other apps when ampm2 goes to the background while it
+    /// is open (live 2026-12-16: a category menu stayed over Slack), so every menu is shown through <see cref="ShowMenu"/>
+    /// and closed by <see cref="CloseMenus"/> when ampm2 loses focus or hides.
+    /// </summary>
+    private Avalonia.Controls.Primitives.PopupFlyoutBase? _openMenu;
+
+    private void ShowMenu(Avalonia.Controls.Primitives.PopupFlyoutBase menu, Control target)
+    {
+        CloseMenus();
+        _openMenu = menu;
+        menu.Closed += (_, _) => { if (ReferenceEquals(_openMenu, menu)) _openMenu = null; };
+        menu.ShowAt(target, showAtPointer: true);
+    }
+
+    /// <summary>Closes every menu this window has open.</summary>
+    public void CloseMenus()
+    {
+        var menu = _openMenu;
+        _openMenu = null;
+        try { menu?.Hide(); } catch { }
+        try { ClearLogsButton.Flyout?.Hide(); } catch { }
+    }
+
     private static MenuItem MenuEntry(string header, System.Windows.Input.ICommand command, object? parameter, string? tip = null)
     {
         var mi = new MenuItem { Header = header, Command = command, CommandParameter = parameter };
@@ -143,7 +167,24 @@ public partial class MainWindow : Window
         menu.Items.Add(sub);
         menu.Items.Add(new Separator());
         menu.Items.Add(MenuEntry("Remove from Saved list…", _vm.RemoveSavedCommand, row));
-        menu.ShowAt(target, showAtPointer: true);
+        ShowMenu(menu, target);
+    }
+
+    /// <summary>Right-click on a process: Start · Stop · Restart · Logs (the other actions are the row buttons and the details pane).</summary>
+    private void ProcessRow_ContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Control target || target.DataContext is not ProcessRow row) return;
+        e.Handled = true;
+        var menu = new MenuFlyout();
+        var start = MenuEntry("Start", _vm.StartCommand, row);
+        start.IsEnabled = row.CanStart;
+        var stop = MenuEntry("Stop", _vm.StopCommand, row);
+        stop.IsEnabled = row.CanStop;
+        menu.Items.Add(start);
+        menu.Items.Add(stop);
+        menu.Items.Add(MenuEntry("Restart", _vm.RestartCommand, row));
+        menu.Items.Add(MenuEntry("Logs", _vm.ShowLogsCommand, row));
+        ShowMenu(menu, target);
     }
 
     /// <summary>Row menu ▸ Category: every category (the current one checked), New category…, and the row's own category actions.</summary>
@@ -197,7 +238,7 @@ public partial class MainWindow : Window
             menu.Items.Add(MenuEntry("Rename category…", _vm.RenameCategoryCommand, g));
             menu.Items.Add(MenuEntry("Remove category", _vm.RemoveCategoryCommand, g, "Its apps keep running and stay in the Saved list, with no category"));
         }
-        menu.ShowAt(target, showAtPointer: true);
+        ShowMenu(menu, target);
 
         MenuItem Run(string header, string verb, bool enabled, string tip)
         {

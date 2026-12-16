@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.9] - 2026-12-16
+
+### Fixed
+- **macOS: a right-click menu no longer stays on the screen.** If you switched to another app (Cmd+Tab, a click elsewhere) while a row or category menu was open, the menu could stay floating over that app. ampm2 now closes its open menu when it goes to the background or hides to the menu bar. The process row menu is built the same way as the Saved row and category menus.
+
 ## [1.9.8] - 2026-12-16
 
 ### Changed

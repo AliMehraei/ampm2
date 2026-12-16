@@ -71,6 +71,9 @@ public partial class App : Application
         // Dock icon clicked while the window is hidden
         if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime act)
             act.Activated += (_, e) => { if (e.Kind == ActivationKind.Reopen) ShowMainWindow(); };
+        // ampm2 goes to the background (Cmd+Tab, another app clicked): an open menu must not stay floating over that app
+        if (TryGetFeature(typeof(IActivatableLifetime)) is IActivatableLifetime bg)
+            bg.Deactivated += (_, e) => { if (e.Kind == ActivationKind.Background) _window?.CloseMenus(); };
         _ = Vm.ConnectAsync();
         Vm.Update.StartAutoCheck(TimeSpan.FromSeconds(8));   // banner at the top when a newer release is out
         base.OnFrameworkInitializationCompleted();
@@ -100,6 +103,7 @@ public partial class App : Application
 
     public static void HideMainWindow()
     {
+        _window?.CloseMenus();
         _window?.Hide();
         Vm?.SetVisible(false);
     }

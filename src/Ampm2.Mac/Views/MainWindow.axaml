@@ -315,15 +315,7 @@
                              IsVisible="{Binding ShowList}" Padding="0,0,0,8" DoubleTapped="ProcessList_DoubleTapped">
                         <ListBox.DataTemplates>
                             <DataTemplate DataType="vm:ProcessRow">
-                                <Grid Height="54" ColumnDefinitions="*,92,92,92,Auto,Auto,Auto" Background="Transparent">
-                                    <Grid.ContextMenu>
-                                        <ContextMenu>
-                                            <MenuItem Header="Start" Command="{Binding #Root.DataContext.StartCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanStart}"/>
-                                            <MenuItem Header="Stop" Command="{Binding #Root.DataContext.StopCommand}" CommandParameter="{Binding}" IsEnabled="{Binding CanStop}"/>
-                                            <MenuItem Header="Restart" Command="{Binding #Root.DataContext.RestartCommand}" CommandParameter="{Binding}"/>
-                                            <MenuItem Header="Logs" Command="{Binding #Root.DataContext.ShowLogsCommand}" CommandParameter="{Binding}"/>
-                                        </ContextMenu>
-                                    </Grid.ContextMenu>
+                                <Grid Height="54" ColumnDefinitions="*,92,92,92,Auto,Auto,Auto" Background="Transparent" ContextRequested="ProcessRow_ContextRequested">
                                     <!-- category accent while the list is grouped -->
                                     <Border Width="3" Height="26" CornerRadius="2" HorizontalAlignment="Left" VerticalAlignment="Center" Margin="-8,0,0,0"
                                             Background="{Binding CategoryBrush}" IsHitTestVisible="False">
