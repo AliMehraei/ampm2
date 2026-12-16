@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.8] - 2026-12-16
+
+### Changed
+- **macOS: a short row menu.** Right-click on a process shows Start, Stop, Restart and Logs, like the tray menu. Reload and Delete stay in the row buttons and the details pane.
+- **macOS: the category menu is shorter.** Right-click on a category heading shows Start all and Stop all, without **Pause** and **Resume**, which did the same as them. (Windows keeps all four.)
+
 ## [1.9.7] - 2026-12-16
 
 ### Changed

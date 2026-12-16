@@ -191,8 +191,6 @@ public partial class MainWindow : Window
         var menu = new MenuFlyout();
         menu.Items.Add(Run("Start all", "start", canStart, g.ForProcesses ? "Starts the stopped processes of this category" : "Starts the apps of this category that are not running, also the ones not in pm2 yet"));
         menu.Items.Add(Run("Stop all", "stop", canStop, "Stops the running processes of this category. pm2 keeps them in its list"));
-        menu.Items.Add(Run("Pause", "pause", canStop, "Same as Stop all: the apps stay in pm2, Resume starts them again"));
-        menu.Items.Add(Run("Resume", "resume", canStart, "Same as Start all"));
         if (g.IsNamed)
         {
             menu.Items.Add(new Separator());
