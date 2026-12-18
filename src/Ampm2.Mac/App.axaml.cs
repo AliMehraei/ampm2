@@ -94,6 +94,7 @@ public partial class App : Application
         if (_window.WindowState == WindowState.Minimized) _window.WindowState = WindowState.Normal;
         _window.Activate();
         Vm?.SetVisible(true);
+        _window.Redraw();
     }
 
     public static void EnsureMainWindowVisible()

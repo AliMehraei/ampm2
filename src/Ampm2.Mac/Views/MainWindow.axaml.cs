@@ -92,7 +92,13 @@ public partial class MainWindow : Window
             // Settings ▸ Minimizing hides ampm2 to the menu bar: hide instead of going to the Dock
             if (WindowState == WindowState.Minimized && vm.Settings.MinimizeToMenuBar)
             {
-                Dispatcher.UIThread.Post(() => { WindowState = RestoreState; App.HideMainWindow(); });
+                // wait until macOS has finished its minimize animation: undoing it halfway left a blank grey window on restore
+                // (live 2026-12-18, a screen recording from a MacBook)
+                DispatcherTimer.RunOnce(() =>
+                {
+                    if (WindowState != WindowState.Minimized) return;
+                    App.HideMainWindow();
+                }, TimeSpan.FromMilliseconds(900));
                 return;
             }
             if (WindowState != WindowState.Minimized) RestoreState = WindowState;
@@ -130,6 +136,23 @@ public partial class MainWindow : Window
         _openMenu = menu;
         menu.Closed += (_, _) => { if (ReferenceEquals(_openMenu, menu)) _openMenu = null; };
         menu.ShowAt(target, showAtPointer: true);
+    }
+
+    /// <summary>
+    /// A window shown again after it was hidden or minimized can come back as an empty grey frame on macOS (live 2026-12-18).
+    /// Ask for a repaint at once and, a moment later, nudge the size by one pixel so the window gets a new drawing surface.
+    /// </summary>
+    public void Redraw()
+    {
+        Dispatcher.UIThread.Post(() => { InvalidateVisual(); (Content as Visual)?.InvalidateVisual(); }, DispatcherPriority.Background);
+        DispatcherTimer.RunOnce(() =>
+        {
+            if (!IsVisible || WindowState != WindowState.Normal) return;
+            var w = Width;
+            if (double.IsNaN(w) || w < 100) return;
+            Width = w + 1;
+            Dispatcher.UIThread.Post(() => Width = w, DispatcherPriority.Background);
+        }, TimeSpan.FromMilliseconds(250));
     }
 
     /// <summary>Closes every menu this window has open.</summary>

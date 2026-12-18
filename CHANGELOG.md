@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.10] - 2026-12-18
+
+### Fixed
+- **macOS: the window no longer comes back empty after you minimize it.** With "Minimizing hides ampm2 to the menu bar" on, restoring the window could show an empty grey frame. ampm2 now waits for the minimize animation to finish before it hides, and redraws the window every time it is shown again.
+
 ## [1.9.9] - 2026-12-16
 
 ### Fixed
