@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.12] - 2026-12-18
+
+### Fixed
+- **macOS: no more tooltip stuck on the screen.** The menu bar icon no longer has a tooltip, because macOS could leave it floating over other apps. The icon menu still lists your running processes.
+
 ## [1.9.11] - 2026-12-18
 
 ### Fixed

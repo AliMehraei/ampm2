@@ -15,7 +15,7 @@
 
     <TrayIcon.Icons>
         <TrayIcons>
-            <TrayIcon Icon="/Assets/icon-44.png" ToolTipText="ampm2" Clicked="Tray_Clicked">
+            <TrayIcon Icon="/Assets/icon-44.png" Clicked="Tray_Clicked">
                 <TrayIcon.Menu>
                     <NativeMenu>
                         <NativeMenuItem Header="Open ampm2" Click="Open_Click"/>

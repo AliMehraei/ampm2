@@ -307,7 +307,6 @@ public sealed class MainViewModel : ObservableObject
         ErroredCount = _all.Count(i => i.StatusKey == "Errored");
         Raise(nameof(TotalCount)); Raise(nameof(IsEmpty));
         SyncLibrary(false);
-        App.UpdateTrayTooltip();
         App.ScheduleTrayMenu();
         Command.Requery();
     }
