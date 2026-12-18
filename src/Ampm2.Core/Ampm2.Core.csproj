@@ -9,6 +9,6 @@
     <RootNamespace>Ampm2</RootNamespace>
     <AssemblyName>Ampm2.Core</AssemblyName>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <Version>1.9.10</Version>
+    <Version>1.9.11</Version>
   </PropertyGroup>
 </Project>

@@ -152,8 +152,14 @@ public partial class App : Application
         var tip = vm.IsConnected
             ? $"ampm2 · {vm.OnlineCount} online" + (vm.StoppedCount > 0 ? $" · {vm.StoppedCount} stopped" : "") + (vm.ErroredCount > 0 ? $" · {vm.ErroredCount} errored" : "")
             : "ampm2 · " + vm.StateText;
+        // only when the text really changed: rewriting the tooltip of the menu bar icon while macOS shows it can leave it
+        // floating over other apps (live 2026-12-18, "ampm2 · 10 online · 19 stopped" stuck over Outlook)
+        if (tip == _trayTip) return;
+        _trayTip = tip;
         foreach (var t in icons) t.ToolTipText = tip;
     }
+
+    private static string? _trayTip;
 
     // ---------------- menu bar menu: running processes ----------------
 

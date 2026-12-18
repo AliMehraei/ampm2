@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.11] - 2026-12-18
+
+### Fixed
+- **macOS: the menu bar icon tooltip no longer stays on the screen.** The tooltip ("ampm2 · 10 online · 19 stopped") could stay floating over other apps. ampm2 now rewrites it only when the text changes.
+
 ## [1.9.10] - 2026-12-18
 
 ### Fixed
