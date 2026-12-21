@@ -298,7 +298,7 @@ This problem does not exist on macOS. *(macOS)*
 - **Close button hides to the tray** *(Windows)*: Closing the window keeps ampm2 running in the tray. Turn it off to quit on close.
 - **Closing the window keeps ampm2 in the menu bar** *(macOS)*: Turn it off to quit when the window closes.
 - **Minimize button hides to the tray** *(Windows)*: Minimizing removes ampm2 from the taskbar and keeps only the tray icon. Click the tray icon to bring the window back. On by default.
-- **Minimizing hides ampm2 to the menu bar** *(macOS)*: Minimizing hides the window instead of sending it to the Dock. Click the menu bar icon to bring it back. On by default.
+- **Minimizing hides ampm2 to the menu bar** *(macOS)*: Minimizing hides the window instead of sending it to the Dock. Click the menu bar icon to bring it back. Off by default: the yellow button minimizes to the Dock.
 - **Open ampm2 at login** *(macOS)*: Starts ampm2 when you log in to your Mac, in the menu bar without opening its window. Off by default.
 - **Start hidden in the tray** *(Windows)*: ampm2 starts without showing its window.
 - **Confirm delete / stop all / flush**: Ask before destructive actions.

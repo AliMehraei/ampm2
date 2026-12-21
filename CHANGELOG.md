@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.13] - 2026-12-21
+
+### Fixed
+- **macOS: ampm2 quit on launch on some Macs after the last updates.** The likely cause is the window redraw added in 1.9.10, which resized the window by a pixel; it is removed. If ampm2 still quits, send the crash report (Report… in the dialog).
+- **macOS: no more empty window left on top of other apps.** The yellow minimize button now minimizes to the Dock again, because hiding a minimized window could leave an empty window on screen. "Minimizing hides ampm2 to the menu bar" is now off by default and can be switched on in Settings. The red close button still hides to the menu bar.
+
 ## [1.9.12] - 2026-12-18
 
 ### Fixed

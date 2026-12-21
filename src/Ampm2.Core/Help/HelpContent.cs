@@ -260,7 +260,7 @@ public static class HelpContent
             B("Close button hides to the tray", "Closing the window keeps ampm2 running in the tray. Turn it off to quit on close.", W),
             B("Closing the window keeps ampm2 in the menu bar", "Turn it off to quit when the window closes.", M),
             B("Minimize button hides to the tray", "Minimizing removes ampm2 from the taskbar and keeps only the tray icon. Click the tray icon to bring the window back. On by default.", W),
-            B("Minimizing hides ampm2 to the menu bar", "Minimizing hides the window instead of sending it to the Dock. Click the menu bar icon to bring it back. On by default.", M),
+            B("Minimizing hides ampm2 to the menu bar", "Minimizing hides the window instead of sending it to the Dock. Click the menu bar icon to bring it back. Off by default: the yellow button minimizes to the Dock.", M),
             B("Open ampm2 at login", "Starts ampm2 when you log in to your Mac, in the menu bar without opening its window. Off by default.", M),
             B("Start hidden in the tray", "ampm2 starts without showing its window.", W),
             B("Confirm delete / stop all / flush", "Ask before destructive actions."),

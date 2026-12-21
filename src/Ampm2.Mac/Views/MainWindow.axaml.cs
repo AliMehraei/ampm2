@@ -139,20 +139,16 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// A window shown again after it was hidden or minimized can come back as an empty grey frame on macOS (live 2026-12-18).
-    /// Ask for a repaint at once and, a moment later, nudge the size by one pixel so the window gets a new drawing surface.
+    /// A window shown again after it was hidden can come back as an empty grey frame on macOS (live 2026-12-18). Ask for a repaint.
+    /// (1.9.10 also nudged the window width by a pixel; that was the only code touching the native window size and was removed in
+    /// 1.9.13 after ampm2 quit on launch on two Macs.)
     /// </summary>
     public void Redraw()
     {
-        Dispatcher.UIThread.Post(() => { InvalidateVisual(); (Content as Visual)?.InvalidateVisual(); }, DispatcherPriority.Background);
-        DispatcherTimer.RunOnce(() =>
+        Dispatcher.UIThread.Post(() =>
         {
-            if (!IsVisible || WindowState != WindowState.Normal) return;
-            var w = Width;
-            if (double.IsNaN(w) || w < 100) return;
-            Width = w + 1;
-            Dispatcher.UIThread.Post(() => Width = w, DispatcherPriority.Background);
-        }, TimeSpan.FromMilliseconds(250));
+            try { InvalidateVisual(); (Content as Visual)?.InvalidateVisual(); } catch { }
+        }, DispatcherPriority.Background);
     }
 
     /// <summary>Closes every menu this window has open.</summary>
