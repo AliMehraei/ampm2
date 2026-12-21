@@ -15,7 +15,8 @@
 
     <TrayIcon.Icons>
         <TrayIcons>
-            <TrayIcon Icon="/Assets/icon-44.png" Clicked="Tray_Clicked">
+            <!-- ToolTipText must stay "" (never null): Avalonia's macOS tray icon calls Encoding.UTF8.GetByteCount(text), so null throws at startup (1.9.12 and 1.9.13 quit on launch) -->
+            <TrayIcon Icon="/Assets/icon-44.png" ToolTipText="" Clicked="Tray_Clicked">
                 <TrayIcon.Menu>
                     <NativeMenu>
                         <NativeMenuItem Header="Open ampm2" Click="Open_Click"/>

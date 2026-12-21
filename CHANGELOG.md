@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.9.14] - 2026-12-21
+
+### Fixed
+- **macOS: ampm2 quit right after it opened (1.9.12 and 1.9.13).** Removing the menu bar icon tooltip left it empty in a way macOS does not accept, and ampm2 stopped during startup. The tooltip is now an empty text, so there is still no tooltip and ampm2 opens normally.
+
 ## [1.9.13] - 2026-12-21
 
 ### Fixed
