@@ -444,7 +444,7 @@ public sealed class MainViewModel : ObservableObject
         double c = 0; long m = 0;
         foreach (var i in _all)
         {
-            if (i.IsOnline && usage.TryGetValue(i.P.Pid, out var u)) { i.ApplyMetrics(u.CpuPercent, u.MemoryBytes, u.ProcessCount); c += u.CpuPercent; m += u.MemoryBytes; }
+            if (i.IsOnline && usage.TryGetValue(i.P.Pid, out var u)) { i.ApplyMetrics(u.CpuPercent, u.MemoryBytes, u.ProcessCount, u.Ports); c += u.CpuPercent; m += u.MemoryBytes; }
             else if (!i.IsOnline) i.ClearMetrics();
             i.Tick();
         }

@@ -367,7 +367,7 @@ public sealed partial class MainViewModel : ObservableObject
         var usage = _metrics.Sample(roots);
         foreach (var i in Items)
         {
-            if (i.IsOnline && usage.TryGetValue(i.P.Pid, out var u)) i.ApplyMetrics(u.CpuPercent, u.MemoryBytes, u.ProcessCount, true);
+            if (i.IsOnline && usage.TryGetValue(i.P.Pid, out var u)) i.ApplyMetrics(u.CpuPercent, u.MemoryBytes, u.ProcessCount, true, u.Ports);
             else if (!i.IsOnline) i.ClearMetrics();
             i.Tick();
         }

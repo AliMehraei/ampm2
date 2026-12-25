@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Windows;
 using System.Windows.Media;
 using Ampm2.Pm2;
@@ -74,6 +76,19 @@ public sealed class ProcessItem : ObservableObject
     public int TreeCount { get => _treeCount; private set { if (Set(ref _treeCount, value)) Raise(nameof(TreeText)); } }
     public string TreeText => _treeCount > 1 ? $"{_treeCount} processes in tree" : "1 process";
 
+    private IReadOnlyList<int> _ports = Array.Empty<int>();
+    /// <summary>TCP ports this app's process tree listens on (a dev server's address), ":5175, :4175".</summary>
+    public string PortsText => ListeningPorts.Format(_ports);
+    public string PortsTip => _ports.Count == 0 ? "" : "Listening on " + string.Join(", ", _ports.Select(p => "localhost:" + p));
+    public bool HasPorts => _ports.Count > 0;
+    private void SetPorts(IReadOnlyList<int>? ports)
+    {
+        ports ??= Array.Empty<int>();
+        if (_ports.SequenceEqual(ports)) return;
+        _ports = ports;
+        Raise(nameof(PortsText)); Raise(nameof(PortsTip)); Raise(nameof(HasPorts));
+    }
+
     public string UptimeText => IsOnline && _p.UptimeSince > 0
         ? Fmt.Duration(DateTime.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(_p.UptimeSince).UtcDateTime) : "—";
 
@@ -104,9 +119,9 @@ public sealed class ProcessItem : ObservableObject
         Raise(string.Empty); // refresh all bindings on this row (cheap: few rows, rare)
     }
 
-    public void ApplyMetrics(double cpu, long mem, int count, bool recordHistory)
+    public void ApplyMetrics(double cpu, long mem, int count, bool recordHistory, IReadOnlyList<int>? ports = null)
     {
-        Cpu = cpu; Memory = mem; TreeCount = count;
+        Cpu = cpu; Memory = mem; TreeCount = count; SetPorts(ports);
         if (!recordHistory) return;
         Array.Copy(_cpuHist, 1, _cpuHist, 0, HistoryLen - 1);
         Array.Copy(_memHist, 1, _memHist, 0, HistoryLen - 1);
@@ -115,7 +130,7 @@ public sealed class ProcessItem : ObservableObject
         if (_histCount < HistoryLen) _histCount++;
     }
 
-    public void ClearMetrics() { Cpu = 0; Memory = 0; TreeCount = 0; }
+    public void ClearMetrics() { Cpu = 0; Memory = 0; TreeCount = 0; SetPorts(null); }
 
     /// <summary>Builds sparkline geometry (only for the selected row).</summary>
     public void BuildSparklines(double w, double h)

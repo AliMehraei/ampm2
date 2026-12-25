@@ -35,6 +35,7 @@ public sealed class UnixProcessMetrics : IProcessMetrics
             l.Add(r.Pid);
         }
 
+        var listening = ListeningPorts.Snapshot();
         var now = DateTime.UtcNow;
         double wall = _lastWall == default ? 0 : (now - _lastWall).TotalSeconds;
         _lastWall = now;
@@ -44,6 +45,7 @@ public sealed class UnixProcessMetrics : IProcessMetrics
         {
             if (root <= 0 || !byPid.ContainsKey(root)) continue;
             double cpu = 0; long mem = 0; int count = 0;
+            var ports = new SortedSet<int>();
             var stack = new Stack<int>();
             stack.Push(root);
             var visited = new HashSet<int>();
@@ -53,12 +55,13 @@ public sealed class UnixProcessMetrics : IProcessMetrics
                 if (!visited.Add(pid) || visited.Count > 256 || !byPid.TryGetValue(pid, out var r)) continue;
                 count++;
                 mem += r.RssBytes;
+                if (listening.TryGetValue(pid, out var pp)) foreach (var port in pp) ports.Add(port);
                 if (_lastCpuSec.TryGetValue(pid, out var prev) && wall > 0) cpu += Math.Max(0, (r.CpuSec - prev) / wall * 100.0);
                 _lastCpuSec[pid] = r.CpuSec;
                 seen.Add(pid);
                 if (children.TryGetValue(pid, out var kids)) foreach (var k in kids) stack.Push(k);
             }
-            result[root] = new TreeUsage(Math.Round(cpu, 1), mem, count);
+            result[root] = new TreeUsage(Math.Round(cpu, 1), mem, count, new List<int>(ports));
         }
 
         var stale = new List<int>();

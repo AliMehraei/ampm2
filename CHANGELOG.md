@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-25
+
+### Added
+- **Ports of running apps.** When an app listens on a TCP port (for example `npm run dev` on `:5175` or `php artisan serve` on `:8000`), the port now shows as a green chip next to its name in the list and as "listening on" in its detail panel. The ports of the whole process tree are shown, so a dev server started through `cmd` or `bash` is found too. Hover the chip for `localhost:port`. Windows and macOS.
+
 ## [1.9.14] - 2026-12-21
 
 ### Fixed

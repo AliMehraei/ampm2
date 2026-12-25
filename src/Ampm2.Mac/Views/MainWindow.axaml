@@ -332,6 +332,7 @@
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
                                                 <Border Classes="badge" IsVisible="{Binding IsCluster}"><TextBlock Text="{Binding Mode}" FontSize="10.5" Classes="dim"/></Border>
                                                 <Border Classes="badge accent" IsVisible="{Binding HasNamespace}"><TextBlock Text="{Binding Namespace}" FontSize="10.5" Foreground="{DynamicResource Accent}"/></Border>
+                                                <Border Classes="badge" Background="{x:Static vm:StatusBrushes.OnlineSoft}" IsVisible="{Binding HasPorts}" ToolTip.Tip="{Binding PortsTip}"><TextBlock Text="{Binding PortsText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{x:Static vm:StatusBrushes.Online}"/></Border>
                                             </StackPanel>
                                             <TextBlock Text="{Binding Script}" FontSize="11" Classes="faint" Margin="0,3,0,0" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Script}"/>
                                         </StackPanel>

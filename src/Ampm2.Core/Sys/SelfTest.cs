@@ -45,6 +45,26 @@ public static class SelfTest
             Check("ps cpu-time parser", Math.Abs(UnixProcessMetrics.ParseCpuTime("1:02.50") - 62.5) < 0.01 && Math.Abs(UnixProcessMetrics.ParseCpuTime("1-02:03:04") - 93784) < 0.01);
         }
 
+        // listening ports: a real listener in this process shows up on this process's tree (what the app rows print as ":5175")
+        try
+        {
+            var listener = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            listener.Start();
+            try
+            {
+                int port = ((System.Net.IPEndPoint)listener.LocalEndpoint).Port;
+                var u = ProcessMetricsFactory.Create().Sample(new[] { Environment.ProcessId });
+                var found = u.TryGetValue(Environment.ProcessId, out var tu) && tu.Ports != null && tu.Ports.Contains(port);
+                Check("listening port found for own process tree", found, $"port {port}, seen: {ListeningPorts.Format(u.TryGetValue(Environment.ProcessId, out var x) ? x.Ports : null, 8)}");
+            }
+            finally { listener.Stop(); }
+            var parsed = new Dictionary<int, List<int>>();
+            ListeningPorts.ParseName(parsed, 7, "*:5173"); ListeningPorts.ParseName(parsed, 7, "[::1]:5175"); ListeningPorts.ParseName(parsed, 7, "127.0.0.1:5173");
+            Check("lsof name parser", parsed.TryGetValue(7, out var pl) && pl.Count == 2 && pl.Contains(5173) && pl.Contains(5175));
+            Check("ports label", ListeningPorts.Format(new[] { 5175, 4175 }) == ":5175, :4175" && ListeningPorts.Format(new[] { 1, 2, 3, 4, 5 }) == ":1, :2, :3 +2" && ListeningPorts.Format(null) == "");
+        }
+        catch (Exception ex) { Check("listening ports", false, ex.Message); }
+
         // help guide: both platforms have content, and every topic the apps link to exists
         {
             var win = Ampm2.Help.HelpContent.Topics(Ampm2.Help.HelpPlatform.Windows);

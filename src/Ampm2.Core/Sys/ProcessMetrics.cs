@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 namespace Ampm2.Sys;
 
 public readonly record struct ProcEntry(int Pid, int ParentPid, string Exe);
-public readonly record struct TreeUsage(double CpuPercent, long MemoryBytes, int ProcessCount);
+public readonly record struct TreeUsage(double CpuPercent, long MemoryBytes, int ProcessCount, IReadOnlyList<int>? Ports = null);
 
 /// <summary>
 /// Samples CPU and memory for pm2 apps natively (no WMI, no child processes).
@@ -56,6 +56,7 @@ public sealed class ProcessMetrics : IProcessMetrics
         if (rootPids.Count == 0) { _lastCpu.Clear(); return result; }
 
         var procs = Snapshot();
+        var listening = ListeningPorts.Snapshot();
         var children = new Dictionary<int, List<int>>();
         var alive = new HashSet<int>();
         foreach (var p in procs)
@@ -75,6 +76,7 @@ public sealed class ProcessMetrics : IProcessMetrics
         {
             if (root <= 0 || !alive.Contains(root)) continue;
             double cpu = 0; long mem = 0; int count = 0;
+            var ports = new SortedSet<int>();
             var stack = new Stack<int>();
             stack.Push(root);
             var visited = new HashSet<int>();
@@ -85,11 +87,12 @@ public sealed class ProcessMetrics : IProcessMetrics
                 count++;
                 var (c, m) = Measure(pid, wall);
                 cpu += c; mem += m;
+                if (listening.TryGetValue(pid, out var pp)) foreach (var port in pp) ports.Add(port);
                 seen.Add(pid);
                 if (children.TryGetValue(pid, out var kids))
                     foreach (var k in kids) stack.Push(k);
             }
-            result[root] = new TreeUsage(Math.Round(cpu, 1), mem, count);
+            result[root] = new TreeUsage(Math.Round(cpu, 1), mem, count, new List<int>(ports));
         }
 
         // forget pids that are gone

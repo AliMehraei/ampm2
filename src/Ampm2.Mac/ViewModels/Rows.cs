@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 using Ampm2.Pm2;
 using Ampm2.Sys;
@@ -87,6 +89,19 @@ public sealed class ProcessRow : ObservableObject
     public string MemText => IsOnline ? Fmt.Bytes(_mem) : "—";
     private int _tree;
     public string TreeText => _tree > 1 ? $"{_tree} processes in tree" : "1 process";
+
+    private IReadOnlyList<int> _ports = Array.Empty<int>();
+    /// <summary>TCP ports this app's process tree listens on (a dev server's address), ":5175, :4175".</summary>
+    public string PortsText => ListeningPorts.Format(_ports);
+    public string PortsTip => _ports.Count == 0 ? "" : "Listening on " + string.Join(", ", _ports.Select(p => "localhost:" + p));
+    public bool HasPorts => _ports.Count > 0;
+    private void SetPorts(IReadOnlyList<int>? ports)
+    {
+        ports ??= Array.Empty<int>();
+        if (_ports.SequenceEqual(ports)) return;
+        _ports = ports;
+        Raise(nameof(PortsText)); Raise(nameof(PortsTip)); Raise(nameof(HasPorts));
+    }
     public string UptimeText => IsOnline && _p.UptimeSince > 0
         ? Fmt.Duration(DateTime.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(_p.UptimeSince).UtcDateTime) : "—";
     public string StartedText => IsOnline ? Fmt.Unix(_p.UptimeSince) : "—";
@@ -124,9 +139,9 @@ public sealed class ProcessRow : ObservableObject
         Raise(string.Empty);
     }
 
-    public void ApplyMetrics(double cpu, long mem, int count)
+    public void ApplyMetrics(double cpu, long mem, int count, IReadOnlyList<int>? ports = null)
     {
-        Cpu = cpu; Memory = mem;
+        Cpu = cpu; Memory = mem; SetPorts(ports);
         if (_tree != count) { _tree = count; Raise(nameof(TreeText)); }
         Array.Copy(_cpuHist, 1, _cpuHist, 0, HistoryLen - 1);
         Array.Copy(_memHist, 1, _memHist, 0, HistoryLen - 1);
@@ -135,7 +150,7 @@ public sealed class ProcessRow : ObservableObject
         if (_histCount < HistoryLen) _histCount++;
     }
 
-    public void ClearMetrics() { Cpu = 0; Memory = 0; }
+    public void ClearMetrics() { Cpu = 0; Memory = 0; SetPorts(null); }
     public void Tick() { if (IsOnline) Raise(nameof(UptimeText)); }
 
     public void BuildSparklines(double w, double h)
