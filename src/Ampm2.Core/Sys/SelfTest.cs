@@ -64,6 +64,19 @@ public static class SelfTest
             Check("ports label", ListeningPorts.Format(new[] { 5175, 4175 }) == ":5175, :4175" && ListeningPorts.Format(new[] { 1, 2, 3, 4, 5 }) == ":1, :2, :3 +2" && ListeningPorts.Format(null) == "");
         }
         catch (Exception ex) { Check("listening ports", false, ex.Message); }
+        try
+        {
+            var px = new Dictionary<int, List<ProxyHost>>();
+            ProxyHosts.Parse("<VirtualHost *:80>\n ServerName a.localhost\n ServerAlias b.localhost\n ProxyPass / http://127.0.0.1:5183/\n #ProxyPass / http://127.0.0.1:9999/\n</VirtualHost>", px);
+            ProxyHosts.Parse("server {\n listen 443 ssl;\n server_name h.test;\n location / { proxy_pass http://localhost:3000; }\n}\nserver { server_name x.test; location / { proxy_pass http://$up; } }", px);
+            ProxyHosts.Parse("c.localhost {\n reverse_proxy localhost:8080\n}", px);
+            Check("proxy hosts: apache vhost (names, alias, comment ignored)", px.TryGetValue(5183, out var a) && a.Count == 2 && !px.ContainsKey(9999));
+            Check("proxy hosts: nginx (https, variable target ignored)", px.TryGetValue(3000, out var n) && n.Count == 1 && n[0].Https && px.Count == 3);
+            Check("proxy hosts: caddy", px.TryGetValue(8080, out var c) && c.Count == 1 && c[0].Host == "c.localhost");
+            var chips = ProxyHosts.Chips(new[] { 5183 }, px);
+            Check("proxy chips: port first, then the address", chips.Count == 3 && !chips[0].IsHost && chips[0].Url == "http://localhost:5183" && chips[1].IsHost && chips[1].Url == "http://a.localhost");
+        }
+        catch (Exception ex) { Check("proxy hosts", false, ex.Message); }
 
         // help guide: both platforms have content, and every topic the apps link to exists
         {

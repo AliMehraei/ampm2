@@ -403,7 +403,7 @@ public sealed partial class MainViewModel : ObservableObject
         TotalCpuText = $"{c:0.#}%";
         TotalMemText = Fmt.Bytes(m);
         var ports = new SortedSet<int>();
-        foreach (var i in Items) if (i.IsOnline) foreach (var p in i.PortList) ports.Add(p);
+        foreach (var i in Items) if (i.IsOnline) foreach (var p in i.PortNumbers) ports.Add(p);
         TotalPortsText = ports.Count.ToString();
         TotalPortsTip = ports.Count == 0 ? "No online app is listening on a port" : "Listening: " + string.Join(", ", ports.Select(p => ":" + p));
     }

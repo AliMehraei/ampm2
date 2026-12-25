@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.10.2] - 2026-12-25
+
+### Added
+- **Proxied addresses next to the ports.** When a local web server forwards an address to an app's port (for example Apache `ServerName salestoolui-m.localhost` with `ProxyPass / http://127.0.0.1:5183/`), that address now shows as a blue chip next to the app's port chip, and clicking it opens it in the browser. ampm2 reads the config files of Apache (WAMP, XAMPP, Laragon, Homebrew, macOS), nginx (Herd, Valet, Laragon, Homebrew) and Caddy; it only reads them, and only forwarding to this computer counts.
+
 ## [1.10.1] - 2026-12-25
 
 ### Added

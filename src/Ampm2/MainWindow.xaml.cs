@@ -139,13 +139,13 @@ public partial class MainWindow : Window
 
     // ---------- list ----------
 
-    /// <summary>A port chip on a row: opens that port on localhost in the default browser.</summary>
+    /// <summary>A chip on a row: opens its port (localhost:5183) or its proxied address (salestoolui-m.localhost) in the default browser.</summary>
     private void PortChip_Click(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        if (sender is FrameworkElement { DataContext: int port })
+        if (sender is FrameworkElement { DataContext: PortChip chip })
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("http://localhost:" + port) { UseShellExecute = true }); }
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(chip.Url) { UseShellExecute = true }); }
             catch { }
         }
     }

@@ -637,10 +637,16 @@
                                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate>
-                                                        <Border Background="{DynamicResource OnlineSoft}" CornerRadius="4" Padding="5,0,5,1" Margin="6,0,0,0" Cursor="Hand"
-                                                                ToolTip="Open http://localhost in the browser" MouseLeftButtonUp="PortChip_Click">
-                                                            <TextBlock Text="{Binding StringFormat=:{0}}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Online}"/>
-                                                        </Border>
+                                                        <Grid>
+                                                            <Border Background="{DynamicResource OnlineSoft}" CornerRadius="4" Padding="5,0,5,1" Margin="6,0,0,0" Cursor="Hand"
+                                                                    ToolTip="{Binding Tip}" MouseLeftButtonUp="PortChip_Click" Visibility="{Binding IsPort, Converter={StaticResource BoolVis}}">
+                                                                <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Online}"/>
+                                                            </Border>
+                                                            <Border Background="{DynamicResource AccentSoft}" CornerRadius="4" Padding="5,0,5,1" Margin="6,0,0,0" Cursor="Hand"
+                                                                    ToolTip="{Binding Tip}" MouseLeftButtonUp="PortChip_Click" Visibility="{Binding IsHost, Converter={StaticResource BoolVis}}">
+                                                                <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+                                                            </Border>
+                                                        </Grid>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
                                             </ItemsControl>

@@ -91,17 +91,22 @@ public sealed class ProcessRow : ObservableObject
     public string TreeText => _tree > 1 ? $"{_tree} processes in tree" : "1 process";
 
     private IReadOnlyList<int> _ports = Array.Empty<int>();
+    private IReadOnlyList<PortChip> _chips = Array.Empty<PortChip>();
     /// <summary>TCP ports this app's process tree listens on (a dev server's address), ":5175, :4175".</summary>
     public string PortsText => ListeningPorts.Format(_ports);
-    public string PortsTip => _ports.Count == 0 ? "" : "Listening on " + string.Join(", ", _ports.Select(p => "localhost:" + p));
-    public bool HasPorts => _ports.Count > 0;
-    public IReadOnlyList<int> PortList => _ports;
+    public string PortsTip => _chips.Count == 0 ? "" : "Listening on " + string.Join(", ", _chips.Select(c => c.IsHost ? c.Label : "localhost" + c.Label));
+    public bool HasPorts => _chips.Count > 0;
+    /// <summary>The distinct ports (for the top bar total).</summary>
+    public IReadOnlyList<int> PortNumbers => _ports;
+    /// <summary>One clickable chip per port, then one per proxied address (Apache / nginx / Herd / Caddy) that leads to it.</summary>
+    public IReadOnlyList<PortChip> PortList => _chips;
     private void SetPorts(IReadOnlyList<int>? ports)
     {
         ports ??= Array.Empty<int>();
-        if (_ports.SequenceEqual(ports)) return;
-        _ports = ports;
-        Raise(nameof(PortsText)); Raise(nameof(PortsTip)); Raise(nameof(HasPorts)); Raise(nameof(PortList));
+        var chips = ProxyHosts.Chips(ports);
+        if (_ports.SequenceEqual(ports) && _chips.SequenceEqual(chips)) return;
+        _ports = ports; _chips = chips;
+        Raise(nameof(PortsText)); Raise(nameof(PortsTip)); Raise(nameof(HasPorts)); Raise(nameof(PortList)); Raise(nameof(PortNumbers));
     }
     public string UptimeText => IsOnline && _p.UptimeSince > 0
         ? Fmt.Duration(DateTime.UtcNow - DateTimeOffset.FromUnixTimeMilliseconds(_p.UptimeSince).UtcDateTime) : "—";

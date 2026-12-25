@@ -341,9 +341,14 @@
                                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
-                                                            <Border Classes="badge" Background="{x:Static vm:StatusBrushes.OnlineSoft}" Cursor="Hand" ToolTip.Tip="Open http://localhost in the browser" PointerPressed="PortChip_PointerPressed">
-                                                                <TextBlock Text="{Binding StringFormat=:{0}}" FontSize="10.5" FontWeight="SemiBold" Foreground="{x:Static vm:StatusBrushes.Online}"/>
-                                                            </Border>
+                                                            <Panel>
+                                                                <Border Classes="badge" Background="{x:Static vm:StatusBrushes.OnlineSoft}" Cursor="Hand" ToolTip.Tip="{Binding Tip}" IsVisible="{Binding IsPort}" PointerPressed="PortChip_PointerPressed">
+                                                                    <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="{x:Static vm:StatusBrushes.Online}"/>
+                                                                </Border>
+                                                                <Border Classes="badge accent" Cursor="Hand" ToolTip.Tip="{Binding Tip}" IsVisible="{Binding IsHost}" PointerPressed="PortChip_PointerPressed">
+                                                                    <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+                                                                </Border>
+                                                            </Panel>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>

@@ -379,11 +379,11 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>A port chip on a row: opens that port on localhost in the default browser.</summary>
+    /// <summary>A chip on a row: opens its port (localhost:5183) or its proxied address (salestoolui-m.localhost) in the default browser.</summary>
     private void PortChip_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
         e.Handled = true;
-        if (sender is Control { DataContext: int port }) MainViewModel.OpenUrl("http://localhost:" + port);
+        if (sender is Control { DataContext: Ampm2.Sys.PortChip chip }) MainViewModel.OpenUrl(chip.Url);
     }
 
     private void ProcessList_DoubleTapped(object? sender, TappedEventArgs e)
