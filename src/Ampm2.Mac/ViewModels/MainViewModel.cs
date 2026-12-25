@@ -455,6 +455,10 @@ public sealed class MainViewModel : ObservableObject
         if (_sortKey is "cpu" or "mem") ApplyView();
         TotalCpuText = $"{c:0.#}%";
         TotalMemText = Fmt.Bytes(m);
+        var ports = new System.Collections.Generic.SortedSet<int>();
+        foreach (var i in _all) if (i.IsOnline) foreach (var p in i.PortList) ports.Add(p);
+        TotalPortsText = ports.Count.ToString();
+        TotalPortsTip = ports.Count == 0 ? "No online app is listening on a port" : "Listening: " + string.Join(", ", ports.Select(p => ":" + p));
     }
 
     private int _online, _stopped, _errored;
@@ -469,6 +473,9 @@ public sealed class MainViewModel : ObservableObject
     private string _totalCpu = "—", _totalMem = "—";
     public string TotalCpuText { get => _totalCpu; private set => Set(ref _totalCpu, value); }
     public string TotalMemText { get => _totalMem; private set => Set(ref _totalMem, value); }
+    private string _totalPorts = "0", _totalPortsTip = "";
+    public string TotalPortsText { get => _totalPorts; private set => Set(ref _totalPorts, value); }
+    public string TotalPortsTip { get => _totalPortsTip; private set => Set(ref _totalPortsTip, value); }
 
     // ================= filter / sort / view =================
 

@@ -299,6 +299,11 @@
                         <TextBlock Text="RAM" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center" Margin="0,1,6,0"/>
                         <TextBlock Text="{Binding TotalMemText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
+                    <Border Width="1" Margin="2,7,12,7" Background="{DynamicResource BorderBrush}"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding TotalPortsTip}">
+                        <TextBlock Text="PORTS" FontSize="10" FontWeight="SemiBold" Foreground="{DynamicResource TextFaint}" VerticalAlignment="Center" Margin="0,1,6,0"/>
+                        <TextBlock Text="{Binding TotalPortsText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                    </StackPanel>
                   </StackPanel>
                 </Border>
             </StackPanel>
@@ -628,10 +633,17 @@
                                                 </Border.Style>
                                                 <TextBlock Text="{Binding Namespace}" FontSize="10.5" Foreground="{DynamicResource Accent}"/>
                                             </Border>
-                                            <Border Background="{DynamicResource OnlineSoft}" CornerRadius="4" Padding="5,0,5,1" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                    ToolTip="{Binding PortsTip}" Visibility="{Binding HasPorts, Converter={StaticResource BoolVis}}">
-                                                <TextBlock Text="{Binding PortsText}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Online}"/>
-                                            </Border>
+                                            <ItemsControl ItemsSource="{Binding PortList}" Margin="0" VerticalAlignment="Center" Focusable="False">
+                                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <Border Background="{DynamicResource OnlineSoft}" CornerRadius="4" Padding="5,0,5,1" Margin="6,0,0,0" Cursor="Hand"
+                                                                ToolTip="Open http://localhost in the browser" MouseLeftButtonUp="PortChip_Click">
+                                                            <TextBlock Text="{Binding StringFormat=:{0}}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Online}"/>
+                                                        </Border>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
                                         </StackPanel>
                                         <TextBlock Text="{Binding P.Script}" FontSize="11" Foreground="{DynamicResource TextFaint}" Margin="25,2,0,0"
                                                    TextTrimming="CharacterEllipsis" ToolTip="{Binding P.Script}"/>

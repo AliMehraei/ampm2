@@ -5,6 +5,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.10.1] - 2026-12-25
+
+### Added
+- **Click a port to open it.** Each port on an app row is now its own chip; clicking `:5175` opens `http://localhost:5175` in your browser.
+- **Ports total in the top bar.** A new `PORTS` figure next to CPU and RAM counts the distinct ports that online apps listen on; hover it for the list.
+
 ## [1.10.0] - 2026-12-25
 
 ### Added

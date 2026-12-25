@@ -379,6 +379,13 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>A port chip on a row: opens that port on localhost in the default browser.</summary>
+    private void PortChip_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is Control { DataContext: int port }) MainViewModel.OpenUrl("http://localhost:" + port);
+    }
+
     private void ProcessList_DoubleTapped(object? sender, TappedEventArgs e)
     {
         if (_vm.Selected != null) _vm.SetTabCommand.Execute(_vm.LogsVisible ? "overview" : "logs");

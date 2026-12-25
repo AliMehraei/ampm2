@@ -81,12 +81,13 @@ public sealed class ProcessItem : ObservableObject
     public string PortsText => ListeningPorts.Format(_ports);
     public string PortsTip => _ports.Count == 0 ? "" : "Listening on " + string.Join(", ", _ports.Select(p => "localhost:" + p));
     public bool HasPorts => _ports.Count > 0;
+    public IReadOnlyList<int> PortList => _ports;
     private void SetPorts(IReadOnlyList<int>? ports)
     {
         ports ??= Array.Empty<int>();
         if (_ports.SequenceEqual(ports)) return;
         _ports = ports;
-        Raise(nameof(PortsText)); Raise(nameof(PortsTip)); Raise(nameof(HasPorts));
+        Raise(nameof(PortsText)); Raise(nameof(PortsTip)); Raise(nameof(HasPorts)); Raise(nameof(PortList));
     }
 
     public string UptimeText => IsOnline && _p.UptimeSince > 0

@@ -402,7 +402,14 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var i in Items) if (i.IsOnline) { c += i.Cpu; m += i.Memory; }
         TotalCpuText = $"{c:0.#}%";
         TotalMemText = Fmt.Bytes(m);
+        var ports = new SortedSet<int>();
+        foreach (var i in Items) if (i.IsOnline) foreach (var p in i.PortList) ports.Add(p);
+        TotalPortsText = ports.Count.ToString();
+        TotalPortsTip = ports.Count == 0 ? "No online app is listening on a port" : "Listening: " + string.Join(", ", ports.Select(p => ":" + p));
     }
+    private string _totalPorts = "0", _totalPortsTip = "";
+    public string TotalPortsText { get => _totalPorts; private set => Set(ref _totalPorts, value); }
+    public string TotalPortsTip { get => _totalPortsTip; private set => Set(ref _totalPortsTip, value); }
 
     // ---------------- filter / sort ----------------
 

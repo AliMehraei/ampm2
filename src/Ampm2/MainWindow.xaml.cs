@@ -139,6 +139,17 @@ public partial class MainWindow : Window
 
     // ---------- list ----------
 
+    /// <summary>A port chip on a row: opens that port on localhost in the default browser.</summary>
+    private void PortChip_Click(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is FrameworkElement { DataContext: int port })
+        {
+            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("http://localhost:" + port) { UseShellExecute = true }); }
+            catch { }
+        }
+    }
+
     private void Filter_Checked(object sender, RoutedEventArgs e)
     {
         if (sender is RadioButton { Tag: string t }) _vm.StatusFilter = t;
