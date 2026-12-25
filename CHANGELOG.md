@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.10.3] - 2026-12-25
+
+### Fixed
+- **An app behind many names no longer overflows its row.** When a web server (Herd, Valet) serves one app under many hostnames, the row showed a chip for each and ran over the CPU, RAM and uptime columns. It now shows the port, one address (the shortest, not `www.`), and a `+N` chip whose tooltip lists the others. The name cell is also clipped, so a row can never draw over its neighbours.
+
 ## [1.10.2] - 2026-12-25
 
 ### Added

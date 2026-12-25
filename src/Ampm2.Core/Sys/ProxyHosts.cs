@@ -11,9 +11,9 @@ namespace Ampm2.Sys;
 public readonly record struct ProxyHost(string Host, bool Https);
 
 /// <summary>A clickable chip on an app row: a listening port (":5183") or a proxied address ("salestoolui-m.localhost").</summary>
-public sealed record PortChip(string Label, string Url, string Tip, bool IsHost)
+public sealed record PortChip(string Label, string Url, string Tip, bool IsHost, bool IsMore = false)
 {
-    public bool IsPort => !IsHost;
+    public bool IsPort => !IsHost && !IsMore;
 }
 
 /// <summary>
@@ -25,6 +25,7 @@ public static class ProxyHosts
 {
     private static Dictionary<int, List<ProxyHost>> _cache = new();
     private static DateTime _cacheAt;
+    private const int MaxHostChips = 1;
     private const int MaxFiles = 300;
     private const long MaxFileBytes = 2_000_000;
 
@@ -47,15 +48,29 @@ public static class ProxyHosts
         if (ports == null) return chips;
         foreach (var port in ports)
             chips.Add(new PortChip(":" + port, "http://localhost:" + port, "Open http://localhost:" + port, false));
+        // One app can sit behind many names (Herd / Valet serve every alias and "www." twin): show the plainest one
+        // as a chip and fold the rest into a "+N" chip, so a row never grows wider than its column.
+        var found = new List<(ProxyHost h, int port)>();
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var port in ports)
         {
             if (!proxies.TryGetValue(port, out var hosts)) continue;
-            foreach (var h in hosts)
-            {
-                if (!seen.Add(h.Host)) continue;
-                chips.Add(new PortChip(h.Host, (h.Https ? "https://" : "http://") + h.Host, $"Open {(h.Https ? "https" : "http")}://{h.Host} (forwarded to :{port})", true));
-            }
+            foreach (var h in hosts) if (seen.Add(h.Host)) found.Add((h, port));
+        }
+        var ordered = found
+            .OrderBy(f => f.h.Host.StartsWith("www.", StringComparison.OrdinalIgnoreCase) ? 1 : 0)
+            .ThenBy(f => f.h.Host.Length)
+            .ThenBy(f => f.h.Host, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        for (int i = 0; i < ordered.Count && i < MaxHostChips; i++)
+        {
+            var (h, port) = ordered[i];
+            chips.Add(new PortChip(h.Host, (h.Https ? "https://" : "http://") + h.Host, $"Open {(h.Https ? "https" : "http")}://{h.Host} (forwarded to :{port})", true));
+        }
+        if (ordered.Count > MaxHostChips)
+        {
+            var rest = ordered.Skip(MaxHostChips).Select(f => f.h.Host).ToList();
+            chips.Add(new PortChip("+" + rest.Count, "", "Also: " + string.Join(", ", rest), false, true));
         }
         return chips;
     }

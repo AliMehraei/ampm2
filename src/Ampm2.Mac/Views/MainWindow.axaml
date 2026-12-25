@@ -332,7 +332,7 @@
                                         <Border Width="16" Height="16" CornerRadius="8" Background="{Binding StatusSoftBrush}" Margin="0,0,10,0" VerticalAlignment="Center">
                                             <Ellipse Width="7" Height="7" Fill="{Binding StatusBrush}"/>
                                         </Border>
-                                        <StackPanel Grid.Column="1">
+                                        <StackPanel Grid.Column="1" ClipToBounds="True">
                                             <StackPanel Orientation="Horizontal" Spacing="7">
                                                 <TextBlock Text="{Binding Name}" FontWeight="SemiBold" FontSize="13.5" TextTrimming="CharacterEllipsis"/>
                                                 <Border Classes="badge" IsVisible="{Binding IsCluster}"><TextBlock Text="{Binding Mode}" FontSize="10.5" Classes="dim"/></Border>
@@ -347,6 +347,9 @@
                                                                 </Border>
                                                                 <Border Classes="badge accent" Cursor="Hand" ToolTip.Tip="{Binding Tip}" IsVisible="{Binding IsHost}" PointerPressed="PortChip_PointerPressed">
                                                                     <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+                                                                </Border>
+                                                                <Border Classes="badge" ToolTip.Tip="{Binding Tip}" IsVisible="{Binding IsMore}">
+                                                                    <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Classes="dim"/>
                                                                 </Border>
                                                             </Panel>
                                                         </DataTemplate>

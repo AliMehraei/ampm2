@@ -613,7 +613,7 @@
                                     </Grid.Tag>
 
                                     <!-- name -->
-                                    <StackPanel VerticalAlignment="Center" Margin="0,0,8,0">
+                                    <StackPanel VerticalAlignment="Center" Margin="0,0,8,0" ClipToBounds="True">
                                         <StackPanel Orientation="Horizontal">
                                             <Border Width="16" Height="16" CornerRadius="8" Background="{Binding StatusSoftBrush}" Margin="0,0,9,0" VerticalAlignment="Center">
                                                 <Ellipse Width="7" Height="7" Fill="{Binding StatusBrush}"/>
@@ -646,6 +646,10 @@
                                                                     ToolTip="{Binding Tip}" MouseLeftButtonUp="PortChip_Click" Visibility="{Binding IsHost, Converter={StaticResource BoolVis}}">
                                                                 <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
                                                             </Border>
+                                                            <Border Background="{DynamicResource Surface2}" CornerRadius="4" Padding="5,0,5,1" Margin="6,0,0,0"
+                                                                    ToolTip="{Binding Tip}" Visibility="{Binding IsMore, Converter={StaticResource BoolVis}}">
+                                                                <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextDim}"/>
+                                            </Border>
                                                         </Grid>
                                                     </DataTemplate>
                                                 </ItemsControl.ItemTemplate>
