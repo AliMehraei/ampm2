@@ -646,8 +646,8 @@
                                                                     ToolTip="{Binding Tip}" MouseLeftButtonUp="PortChip_Click" Visibility="{Binding IsHost, Converter={StaticResource BoolVis}}">
                                                                 <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
                                                             </Border>
-                                                            <Border Background="{DynamicResource Surface2}" CornerRadius="4" Padding="5,0,5,1" Margin="6,0,0,0"
-                                                                    ToolTip="{Binding Tip}" Visibility="{Binding IsMore, Converter={StaticResource BoolVis}}">
+                                                            <Border Background="{DynamicResource Surface2}" CornerRadius="4" Padding="5,0,5,1" Margin="6,0,0,0" Cursor="Hand"
+                                                                    ToolTip="{Binding Tip}" MouseLeftButtonUp="MoreChip_Click" Visibility="{Binding IsMore, Converter={StaticResource BoolVis}}">
                                                                 <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource TextDim}"/>
                                             </Border>
                                                         </Grid>

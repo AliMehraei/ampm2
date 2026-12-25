@@ -348,7 +348,7 @@
                                                                 <Border Classes="badge accent" Cursor="Hand" ToolTip.Tip="{Binding Tip}" IsVisible="{Binding IsHost}" PointerPressed="PortChip_PointerPressed">
                                                                     <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
                                                                 </Border>
-                                                                <Border Classes="badge" ToolTip.Tip="{Binding Tip}" IsVisible="{Binding IsMore}">
+                                                                <Border Classes="badge" Cursor="Hand" ToolTip.Tip="{Binding Tip}" IsVisible="{Binding IsMore}" PointerPressed="MoreChip_PointerPressed">
                                                                     <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold" Classes="dim"/>
                                                                 </Border>
                                                             </Panel>

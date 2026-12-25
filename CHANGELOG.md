@@ -5,6 +5,11 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [1.10.4] - 2026-12-25
+
+### Changed
+- **The `+N` chip is now a dropdown.** Click it to see every address of the app (the one on the row included); each entry opens in the browser.
+
 ## [1.10.3] - 2026-12-25
 
 ### Fixed

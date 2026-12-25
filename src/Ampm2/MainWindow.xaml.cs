@@ -143,11 +143,30 @@ public partial class MainWindow : Window
     private void PortChip_Click(object sender, MouseButtonEventArgs e)
     {
         e.Handled = true;
-        if (sender is FrameworkElement { DataContext: PortChip chip })
+        if (sender is FrameworkElement { DataContext: PortChip chip }) OpenInBrowser(chip.Url);
+    }
+
+    private static void OpenInBrowser(string url)
+    {
+        if (string.IsNullOrEmpty(url)) return;
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch { }
+    }
+
+    /// <summary>The "+N" chip: a dropdown with every address of the app; each one opens in the browser.</summary>
+    private void MoreChip_Click(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not FrameworkElement { DataContext: PortChip chip } fe) return;
+        var menu = new ContextMenu { PlacementTarget = fe, Placement = PlacementMode.Bottom };
+        foreach (var (name, url) in chip.Choices())
         {
-            try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(chip.Url) { UseShellExecute = true }); }
-            catch { }
+            var item = new MenuItem { Header = name, ToolTip = url };
+            var target = url;
+            item.Click += (_, _) => OpenInBrowser(target);
+            menu.Items.Add(item);
         }
+        if (menu.Items.Count > 0) menu.IsOpen = true;
     }
 
     private void Filter_Checked(object sender, RoutedEventArgs e)

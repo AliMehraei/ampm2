@@ -11,9 +11,21 @@ namespace Ampm2.Sys;
 public readonly record struct ProxyHost(string Host, bool Https);
 
 /// <summary>A clickable chip on an app row: a listening port (":5183") or a proxied address ("salestoolui-m.localhost").</summary>
-public sealed record PortChip(string Label, string Url, string Tip, bool IsHost, bool IsMore = false)
+public sealed record PortChip(string Label, string Url, string Tip, bool IsHost, bool IsMore = false, string Extra = "")
 {
     public bool IsPort => !IsHost && !IsMore;
+
+    /// <summary>The "+N" chip's dropdown: every address of the app as (name, url), read from <see cref="Extra"/> ("name\turl" per line).</summary>
+    public List<(string Name, string Url)> Choices()
+    {
+        var list = new List<(string, string)>();
+        foreach (var line in Extra.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var p = line.Split('\t');
+            if (p.Length == 2) list.Add((p[0], p[1]));
+        }
+        return list;
+    }
 }
 
 /// <summary>
@@ -69,8 +81,10 @@ public static class ProxyHosts
         }
         if (ordered.Count > MaxHostChips)
         {
-            var rest = ordered.Skip(MaxHostChips).Select(f => f.h.Host).ToList();
-            chips.Add(new PortChip("+" + rest.Count, "", "Also: " + string.Join(", ", rest), false, true));
+            int rest = ordered.Count - MaxHostChips;
+            // the dropdown lists every address, the one shown on the row included
+            var extra = string.Join("\n", ordered.Select(f => f.h.Host + "\t" + (f.h.Https ? "https://" : "http://") + f.h.Host));
+            chips.Add(new PortChip("+" + rest, "", $"Show all {ordered.Count} addresses", false, true, extra));
         }
         return chips;
     }

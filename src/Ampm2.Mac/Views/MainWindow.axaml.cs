@@ -386,6 +386,24 @@ public partial class MainWindow : Window
         if (sender is Control { DataContext: Ampm2.Sys.PortChip chip }) MainViewModel.OpenUrl(chip.Url);
     }
 
+    /// <summary>The "+N" chip: a dropdown with every address of the app; each one opens in the browser.</summary>
+    private void MoreChip_PointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        e.Handled = true;
+        if (sender is not Control { DataContext: Ampm2.Sys.PortChip chip } anchor) return;
+        var items = new System.Collections.Generic.List<MenuItem>();
+        foreach (var (name, url) in chip.Choices())
+        {
+            var item = new MenuItem { Header = name };
+            ToolTip.SetTip(item, url);
+            var target = url;
+            item.Click += (_, _) => MainViewModel.OpenUrl(target);
+            items.Add(item);
+        }
+        if (items.Count == 0) return;
+        new ContextMenu { ItemsSource = items }.Open(anchor);
+    }
+
     private void ProcessList_DoubleTapped(object? sender, TappedEventArgs e)
     {
         if (_vm.Selected != null) _vm.SetTabCommand.Execute(_vm.LogsVisible ? "overview" : "logs");
